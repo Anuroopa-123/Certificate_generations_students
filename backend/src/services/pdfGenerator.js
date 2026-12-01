@@ -1,13 +1,18 @@
+const fs = require('fs');
+const path = require('path');
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
+
+const LOGO_PATH = path.resolve(__dirname, '../../../frontend/public/raven_logo.jpeg');
 
 /**
  * Generate a professional landscape A4 internship certificate for Raventiq Technologies.
  * @param {Object} cert Certificate details
  * @param {string} verifyUrl URL for QR code verification
+ * @param {Array} signatories Executive signatories loaded from database
  * @returns {Promise<Buffer>}
  */
-async function generateCertificatePdf(cert, verifyUrl) {
+async function generateCertificatePdf(cert, verifyUrl, signatories = []) {
   return new Promise(async (resolve, reject) => {
     try {
       // Create landscape A4 PDF: 841.89 x 595.28 points
@@ -50,24 +55,21 @@ async function generateCertificatePdf(cert, verifyUrl) {
       doc.rect(0, 0, width, height).fill('#fafbfc');
 
       // 2. Elegant Double Border Frame
-      // Outer border
       doc.rect(20, 20, width - 40, height - 40)
         .lineWidth(4)
         .stroke('#0f2b48'); // Rich navy
 
-      // Inner thin gold border
       doc.rect(28, 28, width - 56, height - 56)
         .lineWidth(1.5)
         .stroke('#b45309'); // Amber gold
 
-      // Decorative inner dotted frame
       doc.rect(34, 34, width - 68, height - 68)
         .lineWidth(0.5)
         .dash(4, { space: 3 })
         .stroke('#94a3b8');
       doc.undash();
 
-      // Corner ornamental corner accents
+      // Corner ornamental accents
       const drawCorner = (x, y, flipX = 1, flipY = 1) => {
         doc.save();
         doc.translate(x, y);
@@ -83,34 +85,52 @@ async function generateCertificatePdf(cert, verifyUrl) {
       drawCorner(38, height - 38, 1, -1);
       drawCorner(width - 38, height - 38, -1, -1);
 
-      // 3. Header Ribbon / Badge
-      doc.circle(width / 2, 60, 20).fill('#0f2b48');
-      doc.circle(width / 2, 60, 16).lineWidth(1).stroke('#d97706');
-      doc.fillColor('#fbbf24').fontSize(16).text('★', width / 2 - 7, 51);
+      // 3. Company Logo Medallion at Top Center
+      const logoCx = width / 2;
+      const logoCy = 64;
+      const logoRadius = 24;
+
+      if (fs.existsSync(LOGO_PATH)) {
+        doc.save();
+        doc.circle(logoCx, logoCy, logoRadius).clip();
+        doc.image(LOGO_PATH, logoCx - logoRadius, logoCy - logoRadius, {
+          width: logoRadius * 2,
+          height: logoRadius * 2
+        });
+        doc.restore();
+
+        // Crisp navy & gold medallion border around the circular logo
+        doc.circle(logoCx, logoCy, logoRadius).lineWidth(2).stroke('#0f2b48');
+        doc.circle(logoCx, logoCy, logoRadius + 2.5).lineWidth(1).stroke('#b45309');
+      } else {
+        doc.circle(logoCx, logoCy, 20).fill('#0f2b48');
+        doc.circle(logoCx, logoCy, 16).lineWidth(1).stroke('#d97706');
+        doc.font('Helvetica-Bold').fillColor('#fbbf24').fontSize(16).text('R', logoCx - 6, logoCy - 7);
+      }
 
       // 4. Company Name & Subtitle
       doc.font('Helvetica-Bold')
-        .fontSize(24)
+        .fontSize(22)
         .fillColor('#0f2b48')
-        .text('RAVENTIQ TECHNOLOGIES', 0, 88, { align: 'center', characterSpacing: 2 });
+        .text('RAVENTIQ TECHNOLOGIES', 0, 96, { align: 'center', characterSpacing: 2 });
 
       doc.font('Helvetica')
         .fontSize(9.5)
         .fillColor('#64748b')
-        .text('EXCELLENCE IN ENGINEERING, RESEARCH & DIGITAL INNOVATION', 0, 116, { align: 'center', characterSpacing: 1.5 });
+        .text('EXCELLENCE IN ENGINEERING, RESEARCH & DIGITAL INNOVATION', 0, 122, { align: 'center', characterSpacing: 1.5 });
 
       // Gold divider line
       doc.lineWidth(1.5)
         .strokeColor('#b45309')
-        .moveTo(width / 2 - 140, 132)
-        .lineTo(width / 2 + 140, 132)
+        .moveTo(width / 2 - 140, 137)
+        .lineTo(width / 2 + 140, 137)
         .stroke();
 
       // 5. Certificate Title
       doc.font('Helvetica-Bold')
-        .fontSize(20)
+        .fontSize(19)
         .fillColor('#1e3a8a')
-        .text('CERTIFICATE OF INTERNSHIP COMPLETION', 0, 146, { align: 'center', characterSpacing: 1 });
+        .text('CERTIFICATE OF INTERNSHIP COMPLETION', 0, 148, { align: 'center', characterSpacing: 1 });
 
       // 6. Presentation Text
       doc.font('Helvetica')
@@ -122,7 +142,7 @@ async function generateCertificatePdf(cert, verifyUrl) {
       doc.font('Helvetica-Bold')
         .fontSize(26)
         .fillColor('#0f172a')
-        .text(cert.student_name.toUpperCase(), 0, 196, { align: 'center', characterSpacing: 1 });
+        .text((cert.student_name || '').toUpperCase(), 0, 196, { align: 'center', characterSpacing: 1 });
 
       // Name underline
       doc.lineWidth(1)
@@ -156,47 +176,57 @@ async function generateCertificatePdf(cert, verifyUrl) {
           width: width - 220
         });
 
-      // 9. Certificate Credential Bar (Box in center bottom)
+      // 9. Certificate Credential Bar
       const credBoxY = 328;
       doc.roundedRect(width / 2 - 200, credBoxY, 400, 26, 4)
         .fillAndStroke('#f1f5f9', '#cbd5e1');
 
+      const statusText = (cert.status || 'valid').toUpperCase();
       doc.font('Helvetica-Bold')
         .fontSize(8.5)
         .fillColor('#1e293b')
-        .text(`Certificate No: ${cert.certificate_number}   |   Issued: ${issueDateFormatted}   |   Status: VALID`, 0, credBoxY + 8, { align: 'center' });
+        .text(`Certificate No: ${cert.certificate_number}   |   Issued: ${issueDateFormatted}   |   Status: ${statusText}`, 0, credBoxY + 8, { align: 'center' });
 
-      // 10. Left Signature: Anu (Co-Founder & CTO)
-      const sigLeftX = 110;
+      // 10. Dynamic Executive Signatures (Left & Right)
       const sigY = 385;
+      const drawSignatory = (sig, xPos) => {
+        if (!sig) return;
 
-      // Signature graphic cursive representation
-      doc.font('Times-Italic')
-        .fontSize(22)
-        .fillColor('#1e40af')
-        .text('Anu', sigLeftX + 50, sigY + 5);
+        doc.font('Times-Italic')
+          .fontSize(22)
+          .fillColor('#1e40af')
+          .text(sig.name, xPos, sigY + 5, { width: 180, align: 'center' });
 
-      // Signature line
-      doc.lineWidth(1)
-        .strokeColor('#0f2b48')
-        .moveTo(sigLeftX, sigY + 40)
-        .lineTo(sigLeftX + 180, sigY + 40)
-        .stroke();
+        doc.lineWidth(1)
+          .strokeColor('#0f2b48')
+          .moveTo(xPos, sigY + 40)
+          .lineTo(xPos + 180, sigY + 40)
+          .stroke();
 
-      doc.font('Helvetica-Bold')
-        .fontSize(11)
-        .fillColor('#0f172a')
-        .text('Anu', sigLeftX, sigY + 46, { width: 180, align: 'center' });
+        doc.font('Helvetica-Bold')
+          .fontSize(11)
+          .fillColor('#0f172a')
+          .text(sig.name, xPos, sigY + 46, { width: 180, align: 'center' });
 
-      doc.font('Helvetica-Bold')
-        .fontSize(8.5)
-        .fillColor('#b45309')
-        .text('Co-Founder & Chief Technology Officer (CTO)', sigLeftX - 10, sigY + 60, { width: 200, align: 'center' });
+        doc.font('Helvetica-Bold')
+          .fontSize(8.5)
+          .fillColor('#b45309')
+          .text(sig.role || sig.designation || '', xPos - 15, sigY + 60, { width: 210, align: 'center' });
 
-      doc.font('Helvetica')
-        .fontSize(8)
-        .fillColor('#64748b')
-        .text('Raventiq Technologies', sigLeftX, sigY + 73, { width: 180, align: 'center' });
+        doc.font('Helvetica')
+          .fontSize(8)
+          .fillColor('#64748b')
+          .text(sig.organization || 'Raventiq Technologies', xPos, sigY + 73, { width: 180, align: 'center' });
+      };
+
+      const leftSig = signatories[0];
+      const rightSig = signatories[1];
+      if (leftSig) {
+        drawSignatory(leftSig, 105);
+      }
+      if (rightSig) {
+        drawSignatory(rightSig, width - 105 - 180);
+      }
 
       // 11. Center QR Code & Digital Verification Stamp
       const qrSize = 75;
@@ -214,43 +244,16 @@ async function generateCertificatePdf(cert, verifyUrl) {
         .fillColor('#64748b')
         .text(`Token: ${cert.verification_token.substring(0, 16)}...`, 0, qrY + qrSize + 15, { align: 'center' });
 
-      // 12. Right Signature: Dinesh (Co-Founder & CBO)
-      const sigRightX = width - 110 - 180;
+      // 12. Footer Notice
+      const signatoryLabel = signatories.length > 0
+        ? `Authorized Signatories: ${signatories.map((s) => `${s.name} (${s.signature_title || s.role})`).join(' & ')}`
+        : 'Authorized Raventiq Technologies Executive Leadership';
 
-      // Signature graphic cursive representation
-      doc.font('Times-Italic')
-        .fontSize(22)
-        .fillColor('#1e40af')
-        .text('Dinesh', sigRightX + 45, sigY + 5);
-
-      // Signature line
-      doc.lineWidth(1)
-        .strokeColor('#0f2b48')
-        .moveTo(sigRightX, sigY + 40)
-        .lineTo(sigRightX + 180, sigY + 40)
-        .stroke();
-
-      doc.font('Helvetica-Bold')
-        .fontSize(11)
-        .fillColor('#0f172a')
-        .text('Dinesh', sigRightX, sigY + 46, { width: 180, align: 'center' });
-
-      doc.font('Helvetica-Bold')
-        .fontSize(8.5)
-        .fillColor('#b45309')
-        .text('Co-Founder & Chief Business Officer (CBO)', sigRightX - 10, sigY + 60, { width: 200, align: 'center' });
-
-      doc.font('Helvetica')
-        .fontSize(8)
-        .fillColor('#64748b')
-        .text('Raventiq Technologies', sigRightX, sigY + 73, { width: 180, align: 'center' });
-
-      // 13. Footer Notice
       doc.font('Helvetica')
         .fontSize(7)
         .fillColor('#94a3b8')
         .text(
-          `Official Raventiq Technologies Credential • Tamper-Evident Digital Security • Authorized Signatories Anu (CTO) & Dinesh (CBO)`,
+          `Official Raventiq Technologies Credential • Tamper-Evident Digital Security • ${signatoryLabel}`,
           0,
           height - 48,
           { align: 'center' }

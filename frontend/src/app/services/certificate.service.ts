@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { AuthService } from './auth.service';
-import { Certificate, DashboardStats, ResetRequest } from '../models/certificate.model';
+import { Certificate, DashboardStats, Instructor, ResetRequest } from '../models/certificate.model';
 
 @Injectable({
   providedIn: 'root'
@@ -28,11 +28,18 @@ export class CertificateService {
     });
   }
 
-  getCertificates(filters: { search?: string; type?: string; status?: string; limit?: number; offset?: number } = {}): Observable<{ certificates: Certificate[]; total: number }> {
+  getInstructors(): Observable<{ instructors: Instructor[]; allInstructorNames: string[] }> {
+    return this.http.get<{ instructors: Instructor[]; allInstructorNames: string[] }>(`${this.apiUrl}/instructors`, {
+      headers: this.authService.getAuthHeaders()
+    });
+  }
+
+  getCertificates(filters: { search?: string; type?: string; status?: string; instructor?: string; limit?: number; offset?: number } = {}): Observable<{ certificates: Certificate[]; total: number }> {
     let params = new HttpParams();
     if (filters.search) params = params.set('search', filters.search);
     if (filters.type) params = params.set('type', filters.type);
     if (filters.status) params = params.set('status', filters.status);
+    if (filters.instructor) params = params.set('instructor', filters.instructor);
     if (filters.limit) params = params.set('limit', filters.limit.toString());
     if (filters.offset) params = params.set('offset', filters.offset.toString());
 
@@ -53,6 +60,7 @@ export class CertificateService {
     student_email?: string;
     program_name: string;
     certificate_type: string;
+    instructor_name: string;
     issue_date: string;
     completion_date: string;
     notes?: string;

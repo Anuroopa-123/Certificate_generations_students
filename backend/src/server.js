@@ -7,6 +7,7 @@ const authRoutes = require('./routes/auth');
 const certificateRoutes = require('./routes/certificates');
 const publicRoutes = require('./routes/public');
 const db = require('./db');
+const { getExecutiveSignatories } = require('./services/signatoryService');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -26,13 +27,11 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/api/health', async (req, res) => {
   try {
     const dbTest = await db.query('SELECT NOW() as current_time');
+    const signatories = await getExecutiveSignatories();
     res.json({
       status: 'healthy',
       company: 'Raventiq Technologies',
-      leadership: {
-        cto: 'Anu (Co-Founder & CTO)',
-        cbo: 'Dinesh (Co-Founder & CBO)'
-      },
+      leadership: signatories.map((s) => `${s.name} (${s.signature_title || s.role})`),
       database: 'connected',
       server_time: dbTest.rows[0].current_time
     });
@@ -63,8 +62,6 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
   console.log(`====================================================`);
   console.log(` Raventiq Technologies Certificate System Backend`);
-  console.log(` SuperAdmin: Anu (Co-Founder & CTO)`);
-  console.log(` Admin:      Dinesh (Co-Founder & CBO)`);
   console.log(` Server running on http://localhost:${PORT}`);
   console.log(` Health check: http://localhost:${PORT}/api/health`);
   console.log(`====================================================`);

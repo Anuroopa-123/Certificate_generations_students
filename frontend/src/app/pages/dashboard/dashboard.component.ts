@@ -1,10 +1,10 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { CertificateService } from '../../services/certificate.service';
-import { Certificate, DashboardStats, ResetRequest, User } from '../../models/certificate.model';
+import { Certificate, DashboardStats, Instructor, ResetRequest, User } from '../../models/certificate.model';
 
 @Component({
   selector: 'app-dashboard',
@@ -47,41 +47,41 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
         </div>
 
         <!-- Metric Stat Cards -->
-        @if (stats) {
+        @if (stats(); as s) {
           <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
             
             <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm">
               <div class="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Issued</div>
-              <div class="text-2xl font-black text-slate-900 mt-1">{{ stats.total }}</div>
+              <div class="text-2xl font-black text-slate-900 mt-1">{{ s.total }}</div>
               <div class="text-[11px] text-slate-400 mt-0.5">Internship Credentials</div>
             </div>
 
             <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm">
               <div class="text-xs text-emerald-600 font-bold uppercase tracking-wider">Active Valid</div>
-              <div class="text-2xl font-black text-emerald-700 mt-1">{{ stats.valid }}</div>
+              <div class="text-2xl font-black text-emerald-700 mt-1">{{ s.valid }}</div>
               <div class="text-[11px] text-slate-400 mt-0.5">Publicly verifiable</div>
             </div>
 
             <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm">
               <div class="text-xs text-blue-600 font-bold uppercase tracking-wider">Total Downloads</div>
-              <div class="text-2xl font-black text-blue-800 mt-1">{{ stats.totalDownloads }}</div>
+              <div class="text-2xl font-black text-blue-800 mt-1">{{ s.totalDownloads }}</div>
               <div class="text-[11px] text-slate-400 mt-0.5">By students worldwide</div>
             </div>
 
-            <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm" [ngClass]="{'border-red-300 bg-red-50/40': stats.limitReached > 0}">
+            <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm" [ngClass]="{'border-red-300 bg-red-50/40': s.limitReached > 0}">
               <div class="text-xs text-red-600 font-bold uppercase tracking-wider">Limit Reached (2/2)</div>
-              <div class="text-2xl font-black text-red-700 mt-1">{{ stats.limitReached }}</div>
+              <div class="text-2xl font-black text-red-700 mt-1">{{ s.limitReached }}</div>
               <div class="text-[11px] text-slate-400 mt-0.5">Require Admin Reset</div>
             </div>
 
-            <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm" [ngClass]="{'border-amber-300 bg-amber-50/40': stats.pendingRequests > 0}">
+            <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm" [ngClass]="{'border-amber-300 bg-amber-50/40': s.pendingRequests > 0}">
               <div class="text-xs text-amber-700 font-bold uppercase tracking-wider flex items-center justify-between">
                 <span>Reset Requests</span>
-                @if (stats.pendingRequests > 0) {
+                @if (s.pendingRequests > 0) {
                   <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
                 }
               </div>
-              <div class="text-2xl font-black text-amber-800 mt-1">{{ stats.pendingRequests }}</div>
+              <div class="text-2xl font-black text-amber-800 mt-1">{{ s.pendingRequests }}</div>
               <div class="text-[11px] text-slate-400 mt-0.5">Pending your review</div>
             </div>
 
@@ -90,27 +90,27 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
 
         <!-- Navigation Tabs -->
         <div class="flex items-center gap-2 border-b border-slate-300 pb-2">
-          <button (click)="activeTab = 'certificates'" 
-                  [ngClass]="activeTab === 'certificates' ? 'bg-[#0f2b48] text-white' : 'bg-white text-slate-700 hover:bg-slate-200'"
+          <button (click)="activeTab.set('certificates')" 
+                  [ngClass]="activeTab() === 'certificates' ? 'bg-[#0f2b48] text-white' : 'bg-white text-slate-700 hover:bg-slate-200'"
                   class="px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Certificates ({{ certificates.length }})</span>
+            <span>Certificates ({{ certificates().length }})</span>
           </button>
 
-          <button (click)="activeTab = 'requests'" 
-                  [ngClass]="activeTab === 'requests' ? 'bg-[#0f2b48] text-white' : 'bg-white text-slate-700 hover:bg-slate-200'"
+          <button (click)="activeTab.set('requests')" 
+                  [ngClass]="activeTab() === 'requests' ? 'bg-[#0f2b48] text-white' : 'bg-white text-slate-700 hover:bg-slate-200'"
                   class="px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 relative">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
             <span>Download Reset Requests</span>
-            @if (pendingRequestsCount > 0) {
+            @if (pendingRequestsCount() > 0) {
               <span class="bg-red-500 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full ml-1">
-                {{ pendingRequestsCount }}
+                {{ pendingRequestsCount() }}
               </span>
             }
           </button>
 
-          <button (click)="activeTab = 'team'" 
-                  [ngClass]="activeTab === 'team' ? 'bg-[#0f2b48] text-white' : 'bg-white text-slate-700 hover:bg-slate-200'"
+          <button (click)="activeTab.set('team')" 
+                  [ngClass]="activeTab() === 'team' ? 'bg-[#0f2b48] text-white' : 'bg-white text-slate-700 hover:bg-slate-200'"
                   class="px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
             <span>Co-Founders & Leadership</span>
@@ -118,7 +118,7 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
         </div>
 
         <!-- TAB 1: CERTIFICATES LIST -->
-        @if (activeTab === 'certificates') {
+        @if (activeTab() === 'certificates') {
           <div class="space-y-4">
             
             <!-- Filters Bar -->
@@ -139,10 +139,16 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
                 
                 <select [(ngModel)]="filterType" (change)="onFilterChange()" class="form-control text-xs py-2 w-auto">
                   <option value="">All Durations</option>
-                  <option value="1 Week Internship">1 Week Internship</option>
-                  <option value="2 Weeks Internship">2 Weeks Internship</option>
-                  <option value="1 Month Internship">1 Month Internship</option>
-                  <option value="6 Months Internship">6 Months Internship</option>
+                  @for (duration of internshipDurations; track duration.value) {
+                    <option [value]="duration.value">{{ duration.value }}</option>
+                  }
+                </select>
+
+                <select [(ngModel)]="filterInstructor" (change)="onFilterChange()" class="form-control text-xs py-2 w-auto">
+                  <option value="">All Instructors</option>
+                  @for (name of allInstructorNames(); track name) {
+                    <option [value]="name">{{ name }}</option>
+                  }
                 </select>
 
                 <select [(ngModel)]="filterStatus" (change)="onFilterChange()" class="form-control text-xs py-2 w-auto">
@@ -168,6 +174,7 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
                       <th class="p-3.5">Cert Number</th>
                       <th class="p-3.5">Student Details</th>
                       <th class="p-3.5">Program & Duration</th>
+                      <th class="p-3.5">Taught By</th>
                       <th class="p-3.5">Issued By</th>
                       <th class="p-3.5">Completion Date</th>
                       <th class="p-3.5">Download Status</th>
@@ -176,7 +183,7 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-200 bg-white">
-                    @for (cert of certificates; track cert.id) {
+                    @for (cert of certificates(); track cert.id) {
                       <tr class="hover:bg-slate-50 transition-colors">
                         
                         <!-- Cert Number -->
@@ -203,6 +210,17 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
                           <span class="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-700 border border-slate-200">
                             {{ cert.certificate_type }}
                           </span>
+                        </td>
+
+                        <!-- Taught By (Instructor) -->
+                        <td class="p-3.5">
+                          @if (cert.instructor_name) {
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                              {{ cert.instructor_name }}
+                            </span>
+                          } @else {
+                            <span class="text-slate-400">—</span>
+                          }
                         </td>
 
                         <!-- Issued By -->
@@ -266,7 +284,7 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
                               }
                             </button>
 
-                            <!-- Delete (SuperAdmin Anu Only) -->
+                            <!-- Delete (SuperAdmin Only) -->
                             @if (auth.isSuperAdmin()) {
                               <button (click)="deleteCert(cert)" 
                                       title="Delete Permanently (SuperAdmin)"
@@ -281,7 +299,7 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
                       </tr>
                     } @empty {
                       <tr>
-                        <td colspan="8" class="p-8 text-center text-slate-400">
+                        <td colspan="9" class="p-8 text-center text-slate-400">
                           No certificates found matching your query.
                         </td>
                       </tr>
@@ -295,7 +313,7 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
         }
 
         <!-- TAB 2: DOWNLOAD RESET REQUESTS -->
-        @if (activeTab === 'requests') {
+        @if (activeTab() === 'requests') {
           <div class="space-y-4">
             <div class="glass-card p-4 rounded-xl border border-slate-200">
               <h3 class="text-sm font-bold text-slate-800">Student Download Access Requests</h3>
@@ -317,7 +335,7 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 bg-white">
-                  @for (req of resetRequests; track req.id) {
+                  @for (req of resetRequests(); track req.id) {
                     <tr class="hover:bg-slate-50 transition-colors">
                       <td class="p-3.5 text-slate-500 whitespace-nowrap">{{ req.created_at | date:'short' }}</td>
                       <td class="p-3.5 font-mono font-bold text-blue-900">{{ req.certificate_number }}</td>
@@ -362,58 +380,42 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
           </div>
         }
 
-        <!-- TAB 3: CO-FOUNDERS & LEADERSHIP -->
-        @if (activeTab === 'team') {
+        <!-- TAB 3: CO-FOUNDERS & LEADERSHIP (Loaded Dynamically from DB) -->
+        @if (activeTab() === 'team') {
           <div class="space-y-6">
             
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              
-              <!-- Anu Card -->
-              <div class="glass-card p-6 rounded-2xl border-2 border-indigo-200 shadow-md relative overflow-hidden">
-                <div class="flex items-center gap-4">
-                  <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-800 text-white flex items-center justify-center text-2xl font-black shadow-lg">
-                    A
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <h3 class="text-xl font-black text-slate-900">Anu</h3>
-                      <span class="badge badge-superadmin text-[10px]">SuperAdmin</span>
+              @for (member of team(); track member.id) {
+                <div class="glass-card p-6 rounded-2xl border-2 shadow-md relative overflow-hidden"
+                     [ngClass]="member.role === 'superadmin' ? 'border-indigo-200' : 'border-amber-200'">
+                  <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-2xl text-white flex items-center justify-center text-2xl font-black shadow-lg"
+                         [ngClass]="member.role === 'superadmin' ? 'bg-gradient-to-br from-indigo-600 to-blue-800' : 'bg-gradient-to-br from-amber-600 to-orange-700'">
+                      {{ member.name.charAt(0).toUpperCase() }}
                     </div>
-                    <div class="text-sm font-bold text-amber-700">Co-Founder & Chief Technology Officer (CTO)</div>
-                    <div class="text-xs text-slate-500 mt-0.5">Raventiq Technologies • Lead System Architect</div>
-                  </div>
-                </div>
-
-                <div class="mt-4 pt-4 border-t border-slate-200 text-xs text-slate-600 space-y-1">
-                  <div><strong>Email:</strong> anu&#64;raventiq.com</div>
-                  <div><strong>Signatory Authority:</strong> Primary Technical Signatory on all Certificates</div>
-                  <div><strong>Signature Preview:</strong> <span class="signature-font text-2xl text-blue-900 ml-2">Anu</span></div>
-                </div>
-              </div>
-
-              <!-- Dinesh Card -->
-              <div class="glass-card p-6 rounded-2xl border-2 border-amber-200 shadow-md relative overflow-hidden">
-                <div class="flex items-center gap-4">
-                  <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-600 to-orange-700 text-white flex items-center justify-center text-2xl font-black shadow-lg">
-                    D
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <h3 class="text-xl font-black text-slate-900">Dinesh</h3>
-                      <span class="badge badge-admin text-[10px]">Admin</span>
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <h3 class="text-xl font-black text-slate-900">{{ member.name }}</h3>
+                        <span class="badge text-[10px]" [ngClass]="member.role === 'superadmin' ? 'badge-superadmin' : 'badge-admin'">
+                          {{ member.role }}
+                        </span>
+                      </div>
+                      <div class="text-sm font-bold text-amber-700">{{ member.designation }}</div>
+                      <div class="text-xs text-slate-500 mt-0.5">Raventiq Technologies</div>
                     </div>
-                    <div class="text-sm font-bold text-amber-700">Co-Founder & Chief Business Officer (CBO)</div>
-                    <div class="text-xs text-slate-500 mt-0.5">Raventiq Technologies • Operations & Business Lead</div>
+                  </div>
+
+                  <div class="mt-4 pt-4 border-t border-slate-200 text-xs text-slate-600 space-y-1">
+                    <div><strong>Email:</strong> {{ member.email }}</div>
+                    <div><strong>Signature Title:</strong> {{ member.signature_title || member.designation }}</div>
+                    <div><strong>Signature Preview:</strong> <span class="signature-font text-2xl text-blue-900 ml-2">{{ member.name }}</span></div>
                   </div>
                 </div>
-
-                <div class="mt-4 pt-4 border-t border-slate-200 text-xs text-slate-600 space-y-1">
-                  <div><strong>Email:</strong> dinesh&#64;raventiq.com</div>
-                  <div><strong>Signatory Authority:</strong> Primary Business Signatory on all Certificates</div>
-                  <div><strong>Signature Preview:</strong> <span class="signature-font text-2xl text-blue-900 ml-2">Dinesh</span></div>
+              } @empty {
+                <div class="col-span-2 p-8 text-center text-slate-400 glass-card rounded-xl">
+                  Loading leadership profiles...
                 </div>
-              </div>
-
+              }
             </div>
 
             <!-- SuperAdmin Admin Creation Form -->
@@ -421,11 +423,11 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
               <div class="glass-card p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
                   <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
-                  <span>Create Additional Administrative Account (SuperAdmin Anu Only)</span>
+                  <span>Create Additional Administrative Account (SuperAdmin Only)</span>
                 </h3>
                 <form (ngSubmit)="onCreateAdmin()" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <input type="text" [(ngModel)]="newAdminName" name="newAdminName" placeholder="Admin Name" required class="form-control text-xs">
-                  <input type="email" [(ngModel)]="newAdminEmail" name="newAdminEmail" placeholder="admin@raventiq.com" required class="form-control text-xs">
+                  <input type="email" [(ngModel)]="newAdminEmail" name="newAdminEmail" placeholder="Corporate Email" required class="form-control text-xs">
                   <input type="password" [(ngModel)]="newAdminPassword" name="newAdminPassword" placeholder="Initial Password" required class="form-control text-xs">
                   <button type="submit" class="btn btn-primary text-xs py-2">+ Add Admin</button>
                 </form>
@@ -438,23 +440,26 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
       </div>
 
       <!-- Generate Certificate Modal -->
-      @if (showGenerateModal) {
+      @if (showGenerateModal()) {
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
           <div class="max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-6 sm:p-8 border border-slate-200 max-h-[90vh] overflow-y-auto">
             
             <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
-              <div>
-                <h2 class="text-xl font-black text-slate-900 brand-font">Generate College Internship Certificate</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Raventiq Technologies Official Credential Engine</p>
+              <div class="flex items-center gap-3">
+                <img src="/raven_logo.jpeg" alt="Raventiq Logo" class="w-10 h-10 rounded-full object-cover border border-amber-500/50 bg-[#0a1b2d]">
+                <div>
+                  <h2 class="text-xl font-black text-slate-900 brand-font">Generate College Internship Certificate</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Raventiq Technologies Official Credential Engine</p>
+                </div>
               </div>
-              <button (click)="showGenerateModal = false" class="text-slate-400 hover:text-slate-600">
+              <button (click)="closeGenerateModal()" class="text-slate-400 hover:text-slate-600">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
             </div>
 
-            @if (generateError) {
+            @if (generateError()) {
               <div class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs mb-4">
-                {{ generateError }}
+                {{ generateError() }}
               </div>
             }
 
@@ -463,31 +468,50 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="form-label text-xs">Student Full Name *</label>
-                  <input type="text" [(ngModel)]="genStudentName" name="genStudentName" required placeholder="e.g. Ramesh Kumar" class="form-control text-xs">
+                  <input type="text" [(ngModel)]="genStudentName" name="genStudentName" required placeholder="Enter student full name" class="form-control text-xs">
                 </div>
 
                 <div>
                   <label class="form-label text-xs">Student Email</label>
-                  <input type="email" [(ngModel)]="genStudentEmail" name="genStudentEmail" placeholder="student@college.edu" class="form-control text-xs">
+                  <input type="email" [(ngModel)]="genStudentEmail" name="genStudentEmail" placeholder="Enter student email" class="form-control text-xs">
                 </div>
               </div>
 
               <div>
                 <label class="form-label text-xs">Program / Domain Name *</label>
-                <input type="text" [(ngModel)]="genProgramName" name="genProgramName" required placeholder="e.g. Full Stack Web Development & Cloud Architecture" class="form-control text-xs">
-                <div class="text-[10px] text-slate-400 mt-1">Example: AI & Deep Learning, Angular & Node.js, Python Data Science, Cyber Security</div>
+                <input type="text" [(ngModel)]="genProgramName" name="genProgramName" required placeholder="Enter internship domain or program title" class="form-control text-xs">
               </div>
 
-              <!-- Certificate Type / Duration (Requested 1 week, 2 weeks, 1 month, 6 months) -->
-              <div>
-                <label class="form-label text-xs">Internship Duration / Certificate Type *</label>
-                <select [(ngModel)]="genCertType" name="genCertType" required class="form-control text-xs">
-                  <option value="1 Week Internship">1 Week Internship (Online)</option>
-                  <option value="2 Weeks Internship">2 Weeks Internship (Online)</option>
-                  <option value="1 Month Internship">1 Month Internship (Online)</option>
-                  <option value="6 Months Internship">6 Months Internship (Online)</option>
-                </select>
+              <!-- Certificate Type / Duration -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="form-label text-xs">Internship Duration / Certificate Type *</label>
+                  <select [(ngModel)]="genCertType" name="genCertType" required class="form-control text-xs">
+                    <option value="" disabled>Select Internship Duration</option>
+                    @for (duration of internshipDurations; track duration.value) {
+                      <option [value]="duration.value">{{ duration.label }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div>
+                  <label class="form-label text-xs">Taught By (Class Instructor) *</label>
+                  <select [(ngModel)]="genInstructorSelect" name="genInstructorSelect" required class="form-control text-xs">
+                    <option value="" disabled>Select Instructor</option>
+                    @for (inst of instructors(); track inst.id) {
+                      <option [value]="inst.name">{{ inst.name }}</option>
+                    }
+                    <option value="__other__">Other (Enter Instructor Name)</option>
+                  </select>
+                </div>
               </div>
+
+              @if (genInstructorSelect === '__other__') {
+                <div>
+                  <label class="form-label text-xs">Enter Instructor Name *</label>
+                  <input type="text" [(ngModel)]="genCustomInstructorName" name="genCustomInstructorName" required placeholder="Enter name of the instructor who taught this class" class="form-control text-xs">
+                </div>
+              }
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -503,19 +527,21 @@ import { Certificate, DashboardStats, ResetRequest, User } from '../../models/ce
 
               <div>
                 <label class="form-label text-xs">Internal Notes / College Name (Optional)</label>
-                <textarea [(ngModel)]="genNotes" name="genNotes" rows="2" placeholder="e.g. Anna University batch, scored 95% in project..." class="form-control text-xs"></textarea>
+                <textarea [(ngModel)]="genNotes" name="genNotes" rows="2" placeholder="Enter college name or remarks (optional)" class="form-control text-xs"></textarea>
               </div>
 
               <!-- Signatories info summary -->
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between">
                 <span>Signatures embedded automatically:</span>
-                <span class="font-bold text-slate-800">Anu (CTO) & Dinesh (CBO)</span>
+                <span class="font-bold text-slate-800">{{ signatorySummary() }}</span>
               </div>
 
               <div class="flex justify-end gap-3 pt-4 border-t border-slate-200">
-                <button type="button" (click)="showGenerateModal = false" class="btn btn-secondary text-xs">Cancel</button>
-                <button type="submit" [disabled]="submittingGen || !genStudentName || !genProgramName" class="btn btn-gold text-xs font-bold py-2.5 px-6">
-                  {{ submittingGen ? 'Generating & Signing...' : 'Generate & Issue Certificate' }}
+                <button type="button" (click)="closeGenerateModal()" class="btn btn-secondary text-xs">Cancel</button>
+                <button type="submit"
+                        [disabled]="submittingGen() || !genStudentName || !genProgramName || !genCertType || !resolvedInstructorName || !genIssueDate || !genCompletionDate"
+                        class="btn btn-gold text-xs font-bold py-2.5 px-6">
+                  {{ submittingGen() ? 'Generating & Signing...' : 'Generate & Issue Certificate' }}
                 </button>
               </div>
 
@@ -532,35 +558,62 @@ export class DashboardComponent implements OnInit {
   auth = inject(AuthService);
   private certService = inject(CertificateService);
 
-  stats: DashboardStats | null = null;
-  certificates: Certificate[] = [];
-  resetRequests: ResetRequest[] = [];
-  team: User[] = [];
+  readonly internshipDurations = [
+    { value: '1 Week Internship', label: '1 Week Internship (Online)' },
+    { value: '2 Weeks Internship', label: '2 Weeks Internship (Online)' },
+    { value: '1 Month Internship', label: '1 Month Internship (Online)' },
+    { value: '6 Months Internship', label: '6 Months Internship (Online)' }
+  ];
 
-  activeTab: 'certificates' | 'requests' | 'team' = 'certificates';
+  stats = signal<DashboardStats | null>(null);
+  certificates = signal<Certificate[]>([]);
+  resetRequests = signal<ResetRequest[]>([]);
+  team = signal<User[]>([]);
+  instructors = signal<Instructor[]>([]);
+  allInstructorNames = signal<string[]>([]);
+
+  activeTab = signal<'certificates' | 'requests' | 'team'>('certificates');
   searchTerm = '';
   filterType = '';
+  filterInstructor = '';
   filterStatus = '';
 
-  // Generate Modal State
-  showGenerateModal = false;
+  // Generate Modal State (no hardcoded defaults)
+  showGenerateModal = signal(false);
   genStudentName = '';
   genStudentEmail = '';
-  genProgramName = 'Full Stack Web Development & Cloud Architecture';
-  genCertType = '1 Month Internship';
-  genIssueDate = new Date().toISOString().substring(0, 10);
-  genCompletionDate = new Date().toISOString().substring(0, 10);
+  genProgramName = '';
+  genCertType = '';
+  genInstructorSelect = '';
+  genCustomInstructorName = '';
+  genIssueDate = '';
+  genCompletionDate = '';
   genNotes = '';
-  submittingGen = false;
-  generateError = '';
+  submittingGen = signal(false);
+  generateError = signal('');
 
   // New Admin creation
   newAdminName = '';
   newAdminEmail = '';
   newAdminPassword = '';
 
-  get pendingRequestsCount(): number {
-    return this.resetRequests.filter(r => r.status === 'pending').length;
+  pendingRequestsCount = computed(() =>
+    this.resetRequests().filter(r => r.status === 'pending').length
+  );
+
+  signatorySummary = computed(() => {
+    const signatories = this.team().slice(0, 2);
+    if (!signatories.length) {
+      return 'Executive Co-Founders';
+    }
+    return signatories.map(m => `${m.name} (${m.signature_title || m.role})`).join(' & ');
+  });
+
+  get resolvedInstructorName(): string {
+    if (this.genInstructorSelect === '__other__') {
+      return this.genCustomInstructorName.trim();
+    }
+    return this.genInstructorSelect.trim();
   }
 
   ngOnInit(): void {
@@ -568,11 +621,12 @@ export class DashboardComponent implements OnInit {
     this.loadCertificates();
     this.loadResetRequests();
     this.loadTeam();
+    this.loadInstructors();
   }
 
   loadStats(): void {
     this.certService.getStats().subscribe({
-      next: (res) => this.stats = res,
+      next: (res) => this.stats.set(res),
       error: (err) => console.error('Failed to load stats', err)
     });
   }
@@ -581,23 +635,34 @@ export class DashboardComponent implements OnInit {
     this.certService.getCertificates({
       search: this.searchTerm,
       type: this.filterType,
+      instructor: this.filterInstructor,
       status: this.filterStatus
     }).subscribe({
-      next: (res) => this.certificates = res.certificates,
+      next: (res) => this.certificates.set(res.certificates),
       error: (err) => console.error('Failed to load certificates', err)
+    });
+  }
+
+  loadInstructors(): void {
+    this.certService.getInstructors().subscribe({
+      next: (res) => {
+        this.instructors.set(res.instructors);
+        this.allInstructorNames.set(res.allInstructorNames || res.instructors.map(i => i.name));
+      },
+      error: (err) => console.error('Failed to load instructors', err)
     });
   }
 
   loadResetRequests(): void {
     this.certService.getResetRequests().subscribe({
-      next: (res) => this.resetRequests = res.requests,
+      next: (res) => this.resetRequests.set(res.requests),
       error: (err) => console.error('Failed to load requests', err)
     });
   }
 
   loadTeam(): void {
     this.auth.getTeam().subscribe({
-      next: (res) => this.team = res.team,
+      next: (res) => this.team.set(res.team),
       error: (err) => console.error('Failed to load team', err)
     });
   }
@@ -607,36 +672,62 @@ export class DashboardComponent implements OnInit {
   }
 
   openGenerateModal(): void {
-    this.showGenerateModal = true;
-    this.generateError = '';
+    this.generateError.set('');
+    this.showGenerateModal.set(true);
+  }
+
+  closeGenerateModal(): void {
+    this.showGenerateModal.set(false);
+    this.generateError.set('');
+  }
+
+  private resetGenerateForm(): void {
+    this.genStudentName = '';
+    this.genStudentEmail = '';
+    this.genProgramName = '';
+    this.genCertType = '';
+    this.genInstructorSelect = '';
+    this.genCustomInstructorName = '';
+    this.genIssueDate = '';
+    this.genCompletionDate = '';
+    this.genNotes = '';
   }
 
   submitGenerateCertificate(): void {
-    if (!this.genStudentName.trim() || !this.genProgramName.trim()) return;
-    this.submittingGen = true;
-    this.generateError = '';
+    const instructorName = this.resolvedInstructorName;
+    if (!this.genStudentName.trim() || !this.genProgramName.trim() || !this.genCertType || !instructorName || !this.genIssueDate || !this.genCompletionDate) {
+      return;
+    }
+
+    this.submittingGen.set(true);
+    this.generateError.set('');
 
     this.certService.generateCertificate({
-      student_name: this.genStudentName,
-      student_email: this.genStudentEmail,
-      program_name: this.genProgramName,
+      student_name: this.genStudentName.trim(),
+      student_email: this.genStudentEmail.trim(),
+      program_name: this.genProgramName.trim(),
       certificate_type: this.genCertType,
+      instructor_name: instructorName,
       issue_date: this.genIssueDate,
       completion_date: this.genCompletionDate,
-      notes: this.genNotes
+      notes: this.genNotes.trim()
     }).subscribe({
-      next: () => {
-        this.submittingGen = false;
-        this.showGenerateModal = false;
-        this.genStudentName = '';
-        this.genStudentEmail = '';
-        this.genNotes = '';
+      next: (res) => {
+        this.submittingGen.set(false);
+        this.showGenerateModal.set(false);
+        this.resetGenerateForm();
         this.loadStats();
         this.loadCertificates();
+        this.loadInstructors();
+
+        // Auto-download the generated certificate PDF immediately
+        if (res.certificate) {
+          this.downloadPdfAsAdmin(res.certificate);
+        }
       },
       error: (err) => {
-        this.submittingGen = false;
-        this.generateError = err.error?.error || 'Failed to generate certificate.';
+        this.submittingGen.set(false);
+        this.generateError.set(err.error?.error || 'Failed to generate certificate.');
       }
     });
   }
@@ -667,7 +758,7 @@ export class DashboardComponent implements OnInit {
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => alert('Failed to download PDF')
+      error: () => alert('Failed to download PDF')
     });
   }
 
@@ -675,10 +766,12 @@ export class DashboardComponent implements OnInit {
     const newStatus = cert.status === 'valid' ? 'revoked' : 'valid';
     this.certService.updateCertificate(cert.id, { status: newStatus }).subscribe({
       next: () => {
-        cert.status = newStatus;
+        this.certificates.update(list =>
+          list.map(item => (item.id === cert.id ? { ...item, status: newStatus } : item))
+        );
         this.loadStats();
       },
-      error: (err) => alert('Failed to update status')
+      error: () => alert('Failed to update status')
     });
   }
 
@@ -689,7 +782,7 @@ export class DashboardComponent implements OnInit {
           this.loadStats();
           this.loadCertificates();
         },
-        error: (err) => alert('Failed to delete certificate')
+        error: () => alert('Failed to delete certificate')
       });
     }
   }
@@ -702,7 +795,7 @@ export class DashboardComponent implements OnInit {
         this.loadCertificates();
         this.loadResetRequests();
       },
-      error: (err) => alert('Failed to approve request')
+      error: () => alert('Failed to approve request')
     });
   }
 
@@ -711,7 +804,7 @@ export class DashboardComponent implements OnInit {
       next: () => {
         this.loadResetRequests();
       },
-      error: (err) => alert('Failed to reject request')
+      error: () => alert('Failed to reject request')
     });
   }
 

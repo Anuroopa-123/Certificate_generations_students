@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { generateCertificatePdf } = require('../services/pdfGenerator');
+const { getExecutiveSignatories, resolveClientUrl } = require('../services/signatoryService');
 const { authenticate } = require('../middleware/auth');
 
 // GET /api/public/verify/:identifier
@@ -18,7 +19,7 @@ router.get('/verify/:identifier', async (req, res) => {
     // Query by token or by certificate number
     const result = await db.query(
       `SELECT c.id, c.certificate_number, c.verification_token, c.student_name, 
-              c.program_name, c.certificate_type, c.issue_date, c.completion_date, 
+              c.program_name, c.certificate_type, c.instructor_name, c.issue_date, c.completion_date, 
               c.status, c.download_count, c.max_downloads, c.created_at,
               u.name as issued_by_name, u.designation as issued_by_designation
        FROM certificates c
@@ -39,26 +40,20 @@ router.get('/verify/:identifier', async (req, res) => {
     const isLimitReached = cert.download_count >= cert.max_downloads;
     const remainingDownloads = Math.max(0, cert.max_downloads - cert.download_count);
 
-    // Signatories information
-    const signatories = [
-      {
-        name: 'Anu',
-        role: 'Co-Founder & Chief Technology Officer (CTO)',
-        organization: 'Raventiq Technologies',
-        status: 'Authorized & Digitally Verified'
-      },
-      {
-        name: 'Dinesh',
-        role: 'Co-Founder & Chief Business Officer (CBO)',
-        organization: 'Raventiq Technologies',
-        status: 'Authorized & Digitally Verified'
-      }
-    ];
+    // Signatories information loaded from database
+    const signatories = await getExecutiveSignatories();
+    const contacts = signatories.map((s) => ({
+      name: s.name,
+      role: s.signature_title || s.role,
+      system_role: s.system_role,
+      email: s.email
+    }));
 
     res.json({
       verified: cert.status === 'valid',
       certificate: cert,
       signatories,
+      contacts,
       download_status: {
         current_count: cert.download_count,
         max_allowed: cert.max_downloads,
@@ -108,19 +103,31 @@ router.get('/download/:token', async (req, res) => {
       });
     }
 
+    const signatories = await getExecutiveSignatories();
+
     // CHECK DOWNLOAD LIMIT (MAX 2 DOWNLOADS ALLOWED)
     if (cert.download_count >= cert.max_downloads) {
+      const contactLabels = signatories
+        .map((s) => `${s.system_role === 'superadmin' ? 'SuperAdmin' : 'Admin'} (${s.name} - ${s.signature_title || s.role})`)
+        .join(' or ');
+
+      const contactInfo = {};
+      for (const s of signatories) {
+        contactInfo[s.system_role] = {
+          name: s.name,
+          role: s.signature_title || s.role,
+          email: s.email
+        };
+      }
+
       return res.status(403).json({
         error: 'DOWNLOAD_LIMIT_REACHED',
-        message: `Download limit reached (${cert.download_count}/${cert.max_downloads} downloads used). You can download this certificate only twice. Please contact Raventiq Technologies SuperAdmin (Anu - CTO) or Admin (Dinesh - CBO) to reset your download access.`,
+        message: `Download limit reached (${cert.download_count}/${cert.max_downloads} downloads used). You can download this certificate only twice. Please contact Raventiq Technologies ${contactLabels || 'SuperAdmin or Admin'} to reset your download access.`,
         certificate_id: cert.id,
         certificate_number: cert.certificate_number,
         student_name: cert.student_name,
         can_request_reset: true,
-        contact_info: {
-          superadmin: { name: 'Anu', role: 'Co-Founder & CTO', email: 'anu@raventiq.com' },
-          admin: { name: 'Dinesh', role: 'Co-Founder & CBO', email: 'dinesh@raventiq.com' }
-        }
+        contact_info: contactInfo
       });
     }
 
@@ -150,9 +157,9 @@ router.get('/download/:token', async (req, res) => {
     );
 
     // Generate PDF
-    const clientUrl = process.env.CLIENT_URL || 'http://localhost:4200';
+    const clientUrl = resolveClientUrl(req);
     const verifyUrl = `${clientUrl}/verify/${cert.verification_token}`;
-    const pdfBuffer = await generateCertificatePdf(cert, verifyUrl);
+    const pdfBuffer = await generateCertificatePdf(cert, verifyUrl, signatories);
 
     // Safe filename
     const safeStudentName = cert.student_name.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -197,7 +204,7 @@ router.post('/request-reset', async (req, res) => {
 
     if (pendingCheck.rows.length > 0) {
       return res.status(400).json({
-        message: 'A reset request for this certificate is already pending review by SuperAdmin Anu or Admin Dinesh.'
+        message: 'A reset request for this certificate is already pending review by an administrator.'
       });
     }
 
@@ -216,7 +223,7 @@ router.post('/request-reset', async (req, res) => {
     );
 
     res.status(201).json({
-      message: 'Your download reset request has been submitted to SuperAdmin Anu and Admin Dinesh. Once approved, your download count will be refreshed.',
+      message: 'Your download reset request has been submitted to Raventiq Technologies leadership. Once approved, your download count will be refreshed.',
       request: newRequest.rows[0]
     });
   } catch (err) {

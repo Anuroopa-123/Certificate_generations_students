@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { generateCertificatePdf } = require('../services/pdfGenerator');
+const { getExecutiveSignatories, resolveClientUrl } = require('../services/signatoryService');
 
 // Helper to generate unique certificate number: RT-INT-YYYY-XXXXX
 async function generateUniqueCertNumber() {
@@ -64,59 +65,73 @@ router.get('/stats', authenticate, async (req, res) => {
   }
 });
 
+// GET /api/certificates/instructors
+router.get('/instructors', authenticate, async (req, res) => {
+  try {
+    const result = await db.query(
+      'SELECT id, name, designation FROM instructors WHERE is_active = TRUE ORDER BY id ASC'
+    );
+    const usedResult = await db.query(
+      "SELECT DISTINCT instructor_name FROM certificates WHERE instructor_name IS NOT NULL AND TRIM(instructor_name) <> '' ORDER BY instructor_name ASC"
+    );
+    const knownNames = new Set(result.rows.map((r) => r.name));
+    usedResult.rows.forEach((r) => knownNames.add(r.instructor_name));
+
+    res.json({
+      instructors: result.rows,
+      allInstructorNames: Array.from(knownNames)
+    });
+  } catch (err) {
+    console.error('Get instructors error:', err);
+    res.status(500).json({ error: 'Failed to retrieve instructors' });
+  }
+});
+
 // GET /api/certificates (List certificates with search & filter)
 router.get('/', authenticate, async (req, res) => {
   try {
-    const { search = '', type = '', status = '', limit = 100, offset = 0 } = req.query;
+    const { search = '', type = '', status = '', instructor = '', limit = 100, offset = 0 } = req.query;
 
-    let queryText = `
-      SELECT c.*, u.name as issued_by_name, u.role as issued_by_role
-      FROM certificates c
-      LEFT JOIN users u ON c.issued_by = u.id
-      WHERE 1=1
-    `;
+    let whereClause = ' WHERE 1=1';
     const params = [];
 
     if (search.trim()) {
       params.push(`%${search.trim()}%`);
-      queryText += ` AND (c.student_name ILIKE $${params.length} OR c.certificate_number ILIKE $${params.length} OR c.program_name ILIKE $${params.length} OR c.student_email ILIKE $${params.length})`;
+      whereClause += ` AND (c.student_name ILIKE $${params.length} OR c.certificate_number ILIKE $${params.length} OR c.program_name ILIKE $${params.length} OR c.student_email ILIKE $${params.length} OR c.instructor_name ILIKE $${params.length})`;
     }
 
     if (type.trim()) {
       params.push(type.trim());
-      queryText += ` AND c.certificate_type = $${params.length}`;
+      whereClause += ` AND c.certificate_type = $${params.length}`;
     }
 
     if (status.trim()) {
       params.push(status.trim());
-      queryText += ` AND c.status = $${params.length}`;
+      whereClause += ` AND c.status = $${params.length}`;
     }
 
-    queryText += ` ORDER BY c.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
-    params.push(parseInt(limit, 10), parseInt(offset, 10));
+    if (instructor.trim()) {
+      params.push(instructor.trim());
+      whereClause += ` AND c.instructor_name = $${params.length}`;
+    }
 
-    const result = await db.query(queryText, params);
+    const countResult = await db.query(`SELECT COUNT(*) FROM certificates c ${whereClause}`, params);
 
-    // Get total count matching search
-    let countQuery = `SELECT COUNT(*) FROM certificates c WHERE 1=1`;
-    const countParams = [];
-    if (search.trim()) {
-      countParams.push(`%${search.trim()}%`);
-      countQuery += ` AND (c.student_name ILIKE $${countParams.length} OR c.certificate_number ILIKE $${countParams.length} OR c.program_name ILIKE $${countParams.length} OR c.student_email ILIKE $${countParams.length})`;
-    }
-    if (type.trim()) {
-      countParams.push(type.trim());
-      countQuery += ` AND c.certificate_type = $${countParams.length}`;
-    }
-    if (status.trim()) {
-      countParams.push(status.trim());
-      countQuery += ` AND c.status = $${countParams.length}`;
-    }
-    const totalCount = await db.query(countQuery, countParams);
+    const listParams = [...params, parseInt(limit, 10), parseInt(offset, 10)];
+    const queryText = `
+      SELECT c.*, u.name as issued_by_name, u.role as issued_by_role
+      FROM certificates c
+      LEFT JOIN users u ON c.issued_by = u.id
+      ${whereClause}
+      ORDER BY c.created_at DESC
+      LIMIT $${listParams.length - 1} OFFSET $${listParams.length}
+    `;
+
+    const result = await db.query(queryText, listParams);
 
     res.json({
       certificates: result.rows,
-      total: parseInt(totalCount.rows[0].count, 10)
+      total: parseInt(countResult.rows[0].count, 10)
     });
   } catch (err) {
     console.error('List certificates error:', err);
@@ -164,14 +179,15 @@ router.post('/', authenticate, async (req, res) => {
       student_email = '',
       program_name,
       certificate_type,
+      instructor_name,
       issue_date,
       completion_date,
       notes = ''
     } = req.body;
 
-    if (!student_name || !program_name || !certificate_type || !issue_date || !completion_date) {
+    if (!student_name || !program_name || !certificate_type || !instructor_name || !issue_date || !completion_date) {
       return res.status(400).json({
-        error: 'Missing required fields: student_name, program_name, certificate_type, issue_date, completion_date'
+        error: 'Missing required fields: student_name, program_name, certificate_type, instructor_name, issue_date, completion_date'
       });
     }
 
@@ -194,6 +210,7 @@ router.post('/', authenticate, async (req, res) => {
         student_email,
         program_name,
         certificate_type,
+        instructor_name,
         issue_date,
         completion_date,
         status,
@@ -201,7 +218,7 @@ router.post('/', authenticate, async (req, res) => {
         download_count,
         max_downloads,
         notes
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'valid', $9, 0, 2, $10)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'valid', $10, 0, 2, $11)
       RETURNING *`,
       [
         certNumber,
@@ -210,6 +227,7 @@ router.post('/', authenticate, async (req, res) => {
         student_email.trim(),
         program_name.trim(),
         certificate_type,
+        instructor_name.trim(),
         issue_date,
         completion_date,
         req.user.id,
@@ -231,7 +249,7 @@ router.post('/', authenticate, async (req, res) => {
 router.put('/:id', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
-    const { student_name, student_email, program_name, certificate_type, issue_date, completion_date, status, notes } = req.body;
+    const { student_name, student_email, program_name, certificate_type, instructor_name, issue_date, completion_date, status, notes } = req.body;
 
     const current = await db.query('SELECT id FROM certificates WHERE id = $1', [id]);
     if (current.rows.length === 0) {
@@ -244,14 +262,15 @@ router.put('/:id', authenticate, async (req, res) => {
            student_email = COALESCE($2, student_email),
            program_name = COALESCE($3, program_name),
            certificate_type = COALESCE($4, certificate_type),
-           issue_date = COALESCE($5, issue_date),
-           completion_date = COALESCE($6, completion_date),
-           status = COALESCE($7, status),
-           notes = COALESCE($8, notes),
+           instructor_name = COALESCE($5, instructor_name),
+           issue_date = COALESCE($6, issue_date),
+           completion_date = COALESCE($7, completion_date),
+           status = COALESCE($8, status),
+           notes = COALESCE($9, notes),
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $9
+       WHERE id = $10
        RETURNING *`,
-      [student_name, student_email, program_name, certificate_type, issue_date, completion_date, status, notes, id]
+      [student_name, student_email, program_name, certificate_type, instructor_name, issue_date, completion_date, status, notes, id]
     );
 
     res.json({ message: 'Certificate updated successfully', certificate: updated.rows[0] });
@@ -319,10 +338,11 @@ router.get('/:id/admin-pdf', authenticate, async (req, res) => {
     }
 
     const cert = certQuery.rows[0];
-    const clientUrl = process.env.CLIENT_URL || 'http://localhost:4200';
+    const clientUrl = resolveClientUrl(req);
     const verifyUrl = `${clientUrl}/verify/${cert.verification_token}`;
+    const signatories = await getExecutiveSignatories();
 
-    const pdfBuffer = await generateCertificatePdf(cert, verifyUrl);
+    const pdfBuffer = await generateCertificatePdf(cert, verifyUrl, signatories);
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="Raventiq-Certificate-${cert.certificate_number}.pdf"`);
