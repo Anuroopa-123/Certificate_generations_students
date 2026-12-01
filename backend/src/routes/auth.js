@@ -110,7 +110,7 @@ router.post('/change-password', authenticate, async (req, res) => {
 router.get('/team', authenticate, async (req, res) => {
   try {
     const team = await db.query(
-      'SELECT id, name, email, role, designation, phone, signature_title, created_at FROM users ORDER BY role DESC, id ASC'
+      'SELECT id, name, email, role, designation, phone, signature_title, signature_image, created_at FROM users ORDER BY role DESC, id ASC'
     );
     res.json({ team: team.rows });
   } catch (err) {

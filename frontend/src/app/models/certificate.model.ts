@@ -6,6 +6,7 @@ export interface User {
   designation: string;
   phone?: string;
   signature_title?: string;
+  signature_image?: string;
   created_at?: string;
 }
 
@@ -47,6 +48,7 @@ export interface VerificationResult {
     system_role?: string;
     role: string;
     signature_title?: string;
+    signature_image?: string | null;
     organization: string;
     status: string;
   }>;

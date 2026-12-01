@@ -408,7 +408,14 @@ import { Certificate, DashboardStats, Instructor, ResetRequest, User } from '../
                   <div class="mt-4 pt-4 border-t border-slate-200 text-xs text-slate-600 space-y-1">
                     <div><strong>Email:</strong> {{ member.email }}</div>
                     <div><strong>Signature Title:</strong> {{ member.signature_title || member.designation }}</div>
-                    <div><strong>Signature Preview:</strong> <span class="signature-font text-2xl text-blue-900 ml-2">{{ member.name }}</span></div>
+                    <div class="flex items-center gap-2 pt-1">
+                      <strong>Signature Preview:</strong>
+                      @if (member.signature_image) {
+                        <img [src]="'/' + member.signature_image" [alt]="member.name + ' Signature'" class="h-10 object-contain">
+                      } @else {
+                        <span class="signature-font text-2xl text-blue-900">{{ member.name }}</span>
+                      }
+                    </div>
                   </div>
                 </div>
               } @empty {
