@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
     designation VARCHAR(150) NOT NULL,
     phone VARCHAR(50),
     signature_title VARCHAR(150),
+    signature_image VARCHAR(255),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

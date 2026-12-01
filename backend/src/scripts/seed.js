@@ -11,8 +11,8 @@ async function seedDatabase() {
     const userCheck = await db.query('SELECT COUNT(*) FROM users');
     if (parseInt(userCheck.rows[0].count, 10) === 0) {
       await db.query(
-        `INSERT INTO users (name, email, password_hash, role, designation, phone, signature_title)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        `INSERT INTO users (name, email, password_hash, role, designation, phone, signature_title, signature_image)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           'Anu',
           'anu@raventiq.com',
@@ -20,13 +20,14 @@ async function seedDatabase() {
           'superadmin',
           'Co-Founder & Chief Technology Officer (CTO)',
           '+91 98765 43210',
-          'Co-Founder & CTO'
+          'Co-Founder & CTO',
+          'anu-signature.png'
         ]
       );
 
       await db.query(
-        `INSERT INTO users (name, email, password_hash, role, designation, phone, signature_title)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        `INSERT INTO users (name, email, password_hash, role, designation, phone, signature_title, signature_image)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           'Dinesh',
           'dinesh@raventiq.com',
@@ -34,7 +35,8 @@ async function seedDatabase() {
           'admin',
           'Co-Founder & Chief Business Officer (CBO)',
           '+91 98765 43211',
-          'Co-Founder & CBO'
+          'Co-Founder & CBO',
+          'dinesh-signature.png'
         ]
       );
 

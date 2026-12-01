@@ -149,8 +149,12 @@ import { VerificationResult } from '../../models/certificate.model';
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-center">
                     @for (sig of res.signatories; track sig.name) {
                       <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 relative">
-                        <div class="text-2xl text-blue-900 signature-font mb-1">{{ sig.name }}</div>
-                        <div class="w-32 h-0.5 bg-slate-400 mx-auto mb-2"></div>
+                        @if (sig.signature_image) {
+                          <img [src]="'/' + sig.signature_image" [alt]="sig.name + ' Signature'" class="h-12 mx-auto object-contain mb-1">
+                        } @else {
+                          <div class="text-2xl text-blue-900 signature-font mb-1">{{ sig.name }}</div>
+                        }
+                        <div class="w-36 h-0.5 bg-slate-400 mx-auto mb-2"></div>
                         <div class="text-sm font-bold text-slate-900">{{ sig.name }}</div>
                         <div class="text-xs font-semibold text-amber-700">{{ sig.role }}</div>
                         <div class="text-[11px] text-slate-500">{{ sig.organization }}</div>

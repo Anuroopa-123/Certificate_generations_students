@@ -6,7 +6,7 @@ const db = require('../db');
  */
 async function getExecutiveSignatories() {
   const result = await db.query(
-    `SELECT id, name, email, role, designation, signature_title
+    `SELECT id, name, email, role, designation, signature_title, signature_image
      FROM users
      WHERE role IN ('superadmin', 'admin')
      ORDER BY CASE WHEN role = 'superadmin' THEN 1 ELSE 2 END, id ASC
@@ -20,6 +20,7 @@ async function getExecutiveSignatories() {
     system_role: u.role,
     role: u.designation,
     signature_title: u.signature_title || u.designation,
+    signature_image: u.signature_image || null,
     organization: 'Raventiq Technologies',
     status: 'Authorized & Digitally Verified'
   }));

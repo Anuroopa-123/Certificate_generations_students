@@ -3,7 +3,8 @@ const path = require('path');
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
 
-const LOGO_PATH = path.resolve(__dirname, '../../../frontend/public/raven_logo.jpeg');
+const PUBLIC_DIR = path.resolve(__dirname, '../../../frontend/public');
+const LOGO_PATH = path.join(PUBLIC_DIR, 'raven_logo.jpeg');
 
 /**
  * Generate a professional landscape A4 internship certificate for Raventiq Technologies.
@@ -19,7 +20,7 @@ async function generateCertificatePdf(cert, verifyUrl, signatories = []) {
       const doc = new PDFDocument({
         size: 'A4',
         layout: 'landscape',
-        margins: { top: 30, bottom: 30, left: 30, right: 30 },
+        margins: { top: 0, bottom: 0, left: 0, right: 0 },
         info: {
           Title: `Certificate - ${cert.student_name} - Raventiq Technologies`,
           Author: 'Raventiq Technologies',
@@ -112,12 +113,12 @@ async function generateCertificatePdf(cert, verifyUrl, signatories = []) {
       doc.font('Helvetica-Bold')
         .fontSize(22)
         .fillColor('#0f2b48')
-        .text('RAVENTIQ TECHNOLOGIES', 0, 96, { align: 'center', characterSpacing: 2 });
+        .text('RAVENTIQ TECHNOLOGIES', 0, 96, { width, align: 'center', characterSpacing: 2 });
 
       doc.font('Helvetica')
         .fontSize(9.5)
         .fillColor('#64748b')
-        .text('EXCELLENCE IN ENGINEERING, RESEARCH & DIGITAL INNOVATION', 0, 122, { align: 'center', characterSpacing: 1.5 });
+        .text('EXCELLENCE IN ENGINEERING, RESEARCH & DIGITAL INNOVATION', 0, 122, { width, align: 'center', characterSpacing: 1.5 });
 
       // Gold divider line
       doc.lineWidth(1.5)
@@ -130,19 +131,19 @@ async function generateCertificatePdf(cert, verifyUrl, signatories = []) {
       doc.font('Helvetica-Bold')
         .fontSize(19)
         .fillColor('#1e3a8a')
-        .text('CERTIFICATE OF INTERNSHIP COMPLETION', 0, 148, { align: 'center', characterSpacing: 1 });
+        .text('CERTIFICATE OF INTERNSHIP COMPLETION', 0, 148, { width, align: 'center', characterSpacing: 1 });
 
       // 6. Presentation Text
       doc.font('Helvetica')
         .fontSize(11)
         .fillColor('#475569')
-        .text('This is proudly presented to', 0, 178, { align: 'center' });
+        .text('This is proudly presented to', 0, 178, { width, align: 'center' });
 
       // 7. Student Name
       doc.font('Helvetica-Bold')
         .fontSize(26)
         .fillColor('#0f172a')
-        .text((cert.student_name || '').toUpperCase(), 0, 196, { align: 'center', characterSpacing: 1 });
+        .text((cert.student_name || '').toUpperCase(), 0, 196, { width, align: 'center', characterSpacing: 1 });
 
       // Name underline
       doc.lineWidth(1)
@@ -178,24 +179,37 @@ async function generateCertificatePdf(cert, verifyUrl, signatories = []) {
 
       // 9. Certificate Credential Bar
       const credBoxY = 328;
-      doc.roundedRect(width / 2 - 200, credBoxY, 400, 26, 4)
+      const credBoxW = 420;
+      const credBoxX = width / 2 - credBoxW / 2;
+      doc.roundedRect(credBoxX, credBoxY, credBoxW, 26, 4)
         .fillAndStroke('#f1f5f9', '#cbd5e1');
 
       const statusText = (cert.status || 'valid').toUpperCase();
       doc.font('Helvetica-Bold')
         .fontSize(8.5)
         .fillColor('#1e293b')
-        .text(`Certificate No: ${cert.certificate_number}   |   Issued: ${issueDateFormatted}   |   Status: ${statusText}`, 0, credBoxY + 8, { align: 'center' });
+        .text(`Certificate No: ${cert.certificate_number}   |   Issued: ${issueDateFormatted}   |   Status: ${statusText}`, credBoxX, credBoxY + 8, { width: credBoxW, align: 'center' });
 
       // 10. Dynamic Executive Signatures (Left & Right)
       const sigY = 385;
       const drawSignatory = (sig, xPos) => {
         if (!sig) return;
 
-        doc.font('Times-Italic')
-          .fontSize(22)
-          .fillColor('#1e40af')
-          .text(sig.name, xPos, sigY + 5, { width: 180, align: 'center' });
+        const safeFile = sig.signature_image ? path.basename(sig.signature_image) : null;
+        const sigImgPath = safeFile ? path.join(PUBLIC_DIR, safeFile) : null;
+
+        if (sigImgPath && fs.existsSync(sigImgPath)) {
+          doc.image(sigImgPath, xPos + 15, sigY - 6, {
+            fit: [150, 44],
+            align: 'center',
+            valign: 'bottom'
+          });
+        } else {
+          doc.font('Times-Italic')
+            .fontSize(22)
+            .fillColor('#1e40af')
+            .text(sig.name, xPos, sigY + 5, { width: 180, align: 'center' });
+        }
 
         doc.lineWidth(1)
           .strokeColor('#0f2b48')
@@ -229,20 +243,15 @@ async function generateCertificatePdf(cert, verifyUrl, signatories = []) {
       }
 
       // 11. Center QR Code & Digital Verification Stamp
-      const qrSize = 75;
+      const qrSize = 76;
       const qrX = width / 2 - qrSize / 2;
-      const qrY = sigY - 10;
+      const qrY = sigY - 8;
       doc.image(qrBuffer, qrX, qrY, { width: qrSize, height: qrSize });
 
       doc.font('Helvetica-Bold')
         .fontSize(7.5)
         .fillColor('#0f2b48')
-        .text('SCAN TO VERIFY', 0, qrY + qrSize + 4, { align: 'center' });
-
-      doc.font('Helvetica')
-        .fontSize(6.5)
-        .fillColor('#64748b')
-        .text(`Token: ${cert.verification_token.substring(0, 16)}...`, 0, qrY + qrSize + 15, { align: 'center' });
+        .text('SCAN TO VERIFY', qrX - 30, qrY + qrSize + 6, { width: qrSize + 60, align: 'center' });
 
       // 12. Footer Notice
       const signatoryLabel = signatories.length > 0
@@ -256,7 +265,7 @@ async function generateCertificatePdf(cert, verifyUrl, signatories = []) {
           `Official Raventiq Technologies Credential • Tamper-Evident Digital Security • ${signatoryLabel}`,
           0,
           height - 48,
-          { align: 'center' }
+          { width, align: 'center' }
         );
 
       doc.end();
