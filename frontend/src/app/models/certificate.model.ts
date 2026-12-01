@@ -9,6 +9,12 @@ export interface User {
   created_at?: string;
 }
 
+export interface Instructor {
+  id: string | number;
+  name: string;
+  designation?: string;
+}
+
 export interface Certificate {
   id: string | number;
   certificate_number: string;
@@ -17,6 +23,7 @@ export interface Certificate {
   student_email?: string;
   program_name: string;
   certificate_type: '1 Week Internship' | '2 Weeks Internship' | '1 Month Internship' | '6 Months Internship' | string;
+  instructor_name?: string;
   issue_date: string;
   completion_date: string;
   status: 'valid' | 'revoked' | 'expired';
@@ -36,9 +43,18 @@ export interface VerificationResult {
   certificate: Certificate;
   signatories: Array<{
     name: string;
+    email?: string;
+    system_role?: string;
     role: string;
+    signature_title?: string;
     organization: string;
     status: string;
+  }>;
+  contacts?: Array<{
+    name: string;
+    role: string;
+    system_role?: string;
+    email: string;
   }>;
   download_status: {
     current_count: number;

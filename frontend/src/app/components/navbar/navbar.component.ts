@@ -14,9 +14,9 @@ import { AuthService } from '../../services/auth.service';
           
           <!-- Brand Logo -->
           <a routerLink="/" class="flex items-center gap-3 group text-decoration-none">
-            <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-700 flex items-center justify-center shadow-lg border border-blue-400/30 group-hover:scale-105 transition-transform">
-              <span class="text-xl font-extrabold text-white">R</span>
-            </div>
+            <img src="/raven_logo.jpeg"
+                 alt="Raventiq Technologies Logo"
+                 class="w-10 h-10 rounded-full object-cover shadow-lg border-2 border-amber-400/50 group-hover:scale-105 transition-transform bg-[#0a1b2d]">
             <div>
               <div class="text-lg font-bold tracking-wider brand-font text-white leading-tight flex items-center gap-2">
                 <span>RAVENTIQ</span>

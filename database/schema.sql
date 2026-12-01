@@ -14,6 +14,14 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS instructors (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(150) UNIQUE NOT NULL,
+    designation VARCHAR(150),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS certificates (
     id BIGSERIAL PRIMARY KEY,
     certificate_number VARCHAR(50) UNIQUE NOT NULL,
@@ -22,6 +30,7 @@ CREATE TABLE IF NOT EXISTS certificates (
     student_email VARCHAR(150),
     program_name VARCHAR(200) NOT NULL,
     certificate_type VARCHAR(50) NOT NULL,
+    instructor_name VARCHAR(150),
     issue_date DATE NOT NULL,
     completion_date DATE NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'valid',
