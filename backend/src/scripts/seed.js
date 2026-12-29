@@ -19,7 +19,7 @@ async function seedDatabase() {
           anuPassword,
           'superadmin',
           'Co-Founder & Chief Technology Officer (CTO)',
-          '+91 98765 43210',
+          '+91 6369082709',
           'Co-Founder & CTO',
           'anu-signature.png'
         ]
@@ -34,7 +34,7 @@ async function seedDatabase() {
           dineshPassword,
           'admin',
           'Co-Founder & Chief Business Officer (CBO)',
-          '+91 98765 43211',
+          '+91 6369180110',
           'Co-Founder & CBO',
           'dinesh-signature.png'
         ]

@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { generateLetterPdf } = require('../services/letterPdfGenerator');
-const { getExecutiveSignatories, resolveClientUrl } = require('../services/signatoryService');
+const { getExecutiveSignatories, resolveContactPhone, resolveClientUrl } = require('../services/signatoryService');
 
 const PREFIX_MAP = {
   offer_training: 'RT-OFR',
@@ -315,8 +315,9 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
     const clientUrl = resolveClientUrl(req);
     const verifyUrl = `${clientUrl}/verify/${letter.verification_token}`;
     const signatories = await getExecutiveSignatories();
+    const contactPhone = await resolveContactPhone(letter, signatories);
 
-    const pdfBuffer = await generateLetterPdf(letter, verifyUrl, signatories);
+    const pdfBuffer = await generateLetterPdf(letter, verifyUrl, signatories, contactPhone);
 
     const safeName = letter.student_name.replace(/[^a-zA-Z0-9_-]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
