@@ -55,6 +55,20 @@ async function seedDatabase() {
     );
     console.log('Instructors seeded successfully.');
 
+    // 3. Seed Program Durations
+    await db.query(
+      `INSERT INTO program_durations (label, sort_order)
+       VALUES
+         ('1 Week', 1),
+         ('2 Weeks', 2),
+         ('3 Weeks', 3),
+         ('1 Month', 4),
+         ('2 Months', 5),
+         ('6 Months', 6)
+       ON CONFLICT (label) DO NOTHING`
+    );
+    console.log('Program durations seeded successfully.');
+
     process.exit(0);
   } catch (err) {
     console.error('Seeding error:', err);

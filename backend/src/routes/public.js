@@ -6,17 +6,32 @@ const { getExecutiveSignatories, resolveClientUrl } = require('../services/signa
 const { authenticate } = require('../middleware/auth');
 
 // GET /api/public/verify/:identifier
-// Identifier can be either certificate_number or verification_token
+// Identifier can be either certificate_number / letter_number or verification_token
 router.get('/verify/:identifier', async (req, res) => {
   try {
     const { identifier } = req.params;
     if (!identifier) {
-      return res.status(400).json({ error: 'Certificate identifier is required' });
+      return res.status(400).json({ error: 'Document identifier is required' });
     }
 
     const cleanIdentifier = identifier.trim();
 
-    // Query by token or by certificate number
+    // Signatories information loaded from database
+    const signatories = await getExecutiveSignatories();
+    const contacts = signatories.map((s) => ({
+      name: s.name,
+      role: s.signature_title || s.role,
+      system_role: s.system_role,
+      email: s.email
+    }));
+
+    const issuer = {
+      organization: 'Raventiq Technologies',
+      tagline: 'Excellence in Engineering & Digital Innovation',
+      verification_seal: 'OFFICIAL_CRYPTOGRAPHIC_SEAL_AUTHENTICATED'
+    };
+
+    // 1. Check certificates table first
     const result = await db.query(
       `SELECT c.id, c.certificate_number, c.verification_token, c.student_name, 
               c.program_name, c.certificate_type, c.instructor_name, c.issue_date, c.completion_date, 
@@ -28,47 +43,59 @@ router.get('/verify/:identifier', async (req, res) => {
       [cleanIdentifier]
     );
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        verified: false,
-        error: 'CERTIFICATE_NOT_FOUND',
-        message: 'No certificate found matching the provided identifier or QR token.'
+    if (result.rows.length > 0) {
+      const cert = result.rows[0];
+      const isLimitReached = cert.download_count >= cert.max_downloads;
+      const remainingDownloads = Math.max(0, cert.max_downloads - cert.download_count);
+
+      return res.json({
+        verified: cert.status === 'valid',
+        document_kind: 'certificate',
+        certificate: cert,
+        signatories,
+        contacts,
+        download_status: {
+          current_count: cert.download_count,
+          max_allowed: cert.max_downloads,
+          remaining_downloads: remainingDownloads,
+          is_limit_reached: isLimitReached
+        },
+        issuer
       });
     }
 
-    const cert = result.rows[0];
-    const isLimitReached = cert.download_count >= cert.max_downloads;
-    const remainingDownloads = Math.max(0, cert.max_downloads - cert.download_count);
+    // 2. Check letters table (Offer Letters, Stipend Offer Letters, Experience Letters) - View-only verification
+    const letterResult = await db.query(
+      `SELECT l.id, l.letter_number, l.verification_token, l.letter_type, l.student_name,
+              l.college_name, l.program_name, l.duration_label, l.start_date, l.end_date, l.issue_date,
+              l.stipend_amount, l.stipend_cycle, l.instructor_name, l.performance_summary,
+              l.status, l.created_at, u.name as issued_by_name, u.designation as issued_by_designation
+       FROM letters l
+       LEFT JOIN users u ON l.issued_by = u.id
+       WHERE l.verification_token = $1 OR l.letter_number = $1`,
+      [cleanIdentifier]
+    );
 
-    // Signatories information loaded from database
-    const signatories = await getExecutiveSignatories();
-    const contacts = signatories.map((s) => ({
-      name: s.name,
-      role: s.signature_title || s.role,
-      system_role: s.system_role,
-      email: s.email
-    }));
+    if (letterResult.rows.length > 0) {
+      const letter = letterResult.rows[0];
+      return res.json({
+        verified: letter.status === 'valid',
+        document_kind: 'letter',
+        letter,
+        signatories,
+        contacts,
+        issuer
+      });
+    }
 
-    res.json({
-      verified: cert.status === 'valid',
-      certificate: cert,
-      signatories,
-      contacts,
-      download_status: {
-        current_count: cert.download_count,
-        max_allowed: cert.max_downloads,
-        remaining_downloads: remainingDownloads,
-        is_limit_reached: isLimitReached
-      },
-      issuer: {
-        organization: 'Raventiq Technologies',
-        tagline: 'Excellence in Engineering & Digital Innovation',
-        verification_seal: 'OFFICIAL_CRYPTOGRAPHIC_SEAL_AUTHENTICATED'
-      }
+    return res.status(404).json({
+      verified: false,
+      error: 'DOCUMENT_NOT_FOUND',
+      message: 'No certificate or official letter found matching the provided reference number or QR token.'
     });
   } catch (err) {
     console.error('Verify error:', err);
-    res.status(500).json({ error: 'Internal server error during certificate verification' });
+    res.status(500).json({ error: 'Internal server error during verification' });
   }
 });
 

@@ -4,453 +4,526 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { CertificateService } from '../../services/certificate.service';
-import { Certificate, DashboardStats, Instructor, ResetRequest, User } from '../../models/certificate.model';
+import { LetterService } from '../../services/letter.service';
+import { LetterSectionComponent } from '../../components/letter-section/letter-section.component';
+import {
+  Certificate,
+  DashboardStats,
+  Instructor,
+  LetterStats,
+  ProgramDuration,
+  ResetRequest,
+  User
+} from '../../models/certificate.model';
+
+type SidebarSection =
+  | 'certificates'
+  | 'offer_training'
+  | 'offer_stipend'
+  | 'experience'
+  | 'requests'
+  | 'team';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, LetterSectionComponent],
   template: `
-    <div class="min-h-screen bg-slate-100 py-8 px-4 sm:px-6 lg:px-8">
-      <div class="max-w-7xl mx-auto space-y-6">
+    <div class="min-h-screen bg-slate-100">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="flex flex-col lg:flex-row gap-6 items-start">
 
-        <!-- Top Header & Role Banner -->
-        <div class="bg-gradient-to-r from-slate-900 via-[#0f2b48] to-slate-900 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-700">
-          <div>
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-xs px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider"
-                    [ngClass]="auth.isSuperAdmin() ? 'bg-indigo-500/30 text-indigo-300 border border-indigo-400/30' : 'bg-amber-500/30 text-amber-300 border border-amber-400/30'">
-                {{ auth.currentUser()?.role }} Control Center
-              </span>
-              <span class="text-xs text-slate-400">• Raventiq Technologies</span>
-            </div>
-            <h1 class="text-2xl sm:text-3xl font-black brand-font tracking-tight flex items-center gap-2">
-              <span>Welcome, {{ auth.currentUser()?.name }}</span>
-            </h1>
-            <p class="text-xs sm:text-sm text-slate-300 mt-1 font-medium">
-              {{ auth.currentUser()?.designation }} • Authorized Issuing Officer
-            </p>
-          </div>
-
-          <!-- Quick Action Buttons -->
-          <div class="flex flex-wrap items-center gap-3">
-            <button (click)="openGenerateModal()" class="btn btn-gold py-2.5 px-5 text-xs font-bold shadow-lg flex items-center gap-2">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-              <span>+ Generate Certificate</span>
-            </button>
-
-            <a routerLink="/verify" target="_blank" class="btn btn-secondary text-xs py-2.5 px-4 flex items-center gap-1.5">
-              <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-              <span>Public Portal</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Metric Stat Cards -->
-        @if (stats(); as s) {
-          <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            
-            <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm">
-              <div class="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Issued</div>
-              <div class="text-2xl font-black text-slate-900 mt-1">{{ s.total }}</div>
-              <div class="text-[11px] text-slate-400 mt-0.5">Internship Credentials</div>
+          <!-- LEFT SIDEBAR -->
+          <aside class="w-full lg:w-64 shrink-0 bg-[#0f2b48] text-white rounded-2xl shadow-xl border border-slate-700/60 overflow-hidden lg:sticky lg:top-20">
+            <!-- Executive User Summary -->
+            <div class="p-5 border-b border-slate-700/70 bg-gradient-to-br from-slate-900 to-[#0f2b48]">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-700 flex items-center justify-center font-black text-lg shadow">
+                  {{ auth.currentUser()?.name?.charAt(0)?.toUpperCase() || 'R' }}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-bold text-sm truncate">{{ auth.currentUser()?.name }}</div>
+                  <span class="inline-block text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider mt-0.5"
+                        [ngClass]="auth.isSuperAdmin() ? 'bg-indigo-500/30 text-indigo-200 border border-indigo-400/30' : 'bg-amber-500/30 text-amber-200 border border-amber-400/30'">
+                    {{ auth.currentUser()?.role }}
+                  </span>
+                </div>
+              </div>
+              <div class="text-[11px] text-slate-300 mt-2 truncate" [title]="auth.currentUser()?.designation || ''">
+                {{ auth.currentUser()?.designation }}
+              </div>
             </div>
 
-            <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm">
-              <div class="text-xs text-emerald-600 font-bold uppercase tracking-wider">Active Valid</div>
-              <div class="text-2xl font-black text-emerald-700 mt-1">{{ s.valid }}</div>
-              <div class="text-[11px] text-slate-400 mt-0.5">Publicly verifiable</div>
-            </div>
+            <!-- Sidebar Menu -->
+            <nav class="p-3 space-y-1 text-xs font-semibold">
+              <div class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Credentials & Letters
+              </div>
 
-            <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm">
-              <div class="text-xs text-blue-600 font-bold uppercase tracking-wider">Total Downloads</div>
-              <div class="text-2xl font-black text-blue-800 mt-1">{{ s.totalDownloads }}</div>
-              <div class="text-[11px] text-slate-400 mt-0.5">By students worldwide</div>
-            </div>
+              <button (click)="activeSection.set('certificates')"
+                      class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-left"
+                      [ngClass]="activeSection() === 'certificates' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-200 hover:bg-white/10'">
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
+                  <span>Certificates</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] bg-black/25">{{ stats()?.total ?? certificates().length }}</span>
+              </button>
 
-            <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm" [ngClass]="{'border-red-300 bg-red-50/40': s.limitReached > 0}">
-              <div class="text-xs text-red-600 font-bold uppercase tracking-wider">Limit Reached (2/2)</div>
-              <div class="text-2xl font-black text-red-700 mt-1">{{ s.limitReached }}</div>
-              <div class="text-[11px] text-slate-400 mt-0.5">Require Admin Reset</div>
-            </div>
+              <button (click)="activeSection.set('offer_training')"
+                      class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-left"
+                      [ngClass]="activeSection() === 'offer_training' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-200 hover:bg-white/10'">
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                  <span>Offer Letters</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] bg-black/25">{{ letterStats()?.offer_training ?? 0 }}</span>
+              </button>
 
-            <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm" [ngClass]="{'border-amber-300 bg-amber-50/40': s.pendingRequests > 0}">
-              <div class="text-xs text-amber-700 font-bold uppercase tracking-wider flex items-center justify-between">
-                <span>Reset Requests</span>
-                @if (s.pendingRequests > 0) {
-                  <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+              <button (click)="activeSection.set('offer_stipend')"
+                      class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-left"
+                      [ngClass]="activeSection() === 'offer_stipend' ? 'bg-amber-600 text-white shadow-md' : 'text-slate-200 hover:bg-white/10'">
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                  <span>Stipend Offer Letters</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] bg-black/25">{{ letterStats()?.offer_stipend ?? 0 }}</span>
+              </button>
+
+              <button (click)="activeSection.set('experience')"
+                      class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-left"
+                      [ngClass]="activeSection() === 'experience' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-200 hover:bg-white/10'">
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                  <span>Experience Letters</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] bg-black/25">{{ letterStats()?.experience ?? 0 }}</span>
+              </button>
+
+              <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Administration
+              </div>
+
+              <button (click)="activeSection.set('requests')"
+                      class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-left"
+                      [ngClass]="activeSection() === 'requests' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-200 hover:bg-white/10'">
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                  <span>Reset Requests</span>
+                </span>
+                @if (pendingRequestsCount() > 0) {
+                  <span class="bg-red-500 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">
+                    {{ pendingRequestsCount() }}
+                  </span>
+                }
+              </button>
+
+              <button (click)="activeSection.set('team')"
+                      class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-left"
+                      [ngClass]="activeSection() === 'team' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-200 hover:bg-white/10'">
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                  <span>Leadership & Settings</span>
+                </span>
+              </button>
+
+              <div class="pt-3 border-t border-slate-700/70">
+                <a routerLink="/verify" target="_blank"
+                   class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-emerald-300 hover:bg-white/10 transition-all">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                  <span>Open Public Verify Portal</span>
+                </a>
+              </div>
+            </nav>
+          </aside>
+
+          <!-- MAIN CONTENT AREA -->
+          <div class="flex-1 min-w-0 space-y-6">
+
+            <!-- SECTION 1: CERTIFICATES -->
+            @if (activeSection() === 'certificates') {
+              <div class="space-y-5 animate-fade-in">
+                <!-- Header Banner -->
+                <div class="bg-gradient-to-r from-slate-900 via-[#0f2b48] to-slate-900 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-700">
+                  <div>
+                    <h1 class="text-2xl font-black brand-font tracking-tight">Internship Completion Certificates</h1>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                      Generate verified completion certificates with QR code & dual signatures.
+                    </p>
+                  </div>
+                  <button (click)="openGenerateModal()" class="btn btn-gold py-2.5 px-5 text-xs font-bold shadow-lg flex items-center gap-2 whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    <span>+ Generate Certificate</span>
+                  </button>
+                </div>
+
+                <!-- Metric Stat Cards -->
+                @if (stats(); as s) {
+                  <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div class="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Issued</div>
+                      <div class="text-2xl font-black text-slate-900 mt-1">{{ s.total }}</div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">Certificates</div>
+                    </div>
+
+                    <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div class="text-xs text-emerald-600 font-bold uppercase tracking-wider">Active Valid</div>
+                      <div class="text-2xl font-black text-emerald-700 mt-1">{{ s.valid }}</div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">Publicly verifiable</div>
+                    </div>
+
+                    <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div class="text-xs text-blue-600 font-bold uppercase tracking-wider">Total Downloads</div>
+                      <div class="text-2xl font-black text-blue-800 mt-1">{{ s.totalDownloads }}</div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">By students</div>
+                    </div>
+
+                    <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm" [ngClass]="{'border-red-300 bg-red-50/40': s.limitReached > 0}">
+                      <div class="text-xs text-red-600 font-bold uppercase tracking-wider">Limit Reached (2/2)</div>
+                      <div class="text-2xl font-black text-red-700 mt-1">{{ s.limitReached }}</div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">Require Admin Reset</div>
+                    </div>
+
+                    <div class="glass-card p-4 rounded-xl border border-slate-200 shadow-sm" [ngClass]="{'border-amber-300 bg-amber-50/40': s.pendingRequests > 0}">
+                      <div class="text-xs text-amber-700 font-bold uppercase tracking-wider">Reset Requests</div>
+                      <div class="text-2xl font-black text-amber-800 mt-1">{{ s.pendingRequests }}</div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">Pending review</div>
+                    </div>
+                  </div>
+                }
+
+                <!-- Filters Bar -->
+                <div class="glass-card p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-3 items-center justify-between">
+                  <div class="w-full md:w-80 relative">
+                    <input type="text"
+                           [(ngModel)]="searchTerm"
+                           (ngModelChange)="onFilterChange()"
+                           placeholder="Search student, cert no, program..."
+                           class="form-control text-xs pl-9 py-2">
+                    <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-400">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </span>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                    <select [(ngModel)]="filterType" (change)="onFilterChange()" class="form-control text-xs py-2 w-auto">
+                      <option value="">All Durations</option>
+                      @for (duration of internshipDurations; track duration.value) {
+                        <option [value]="duration.value">{{ duration.value }}</option>
+                      }
+                    </select>
+
+                    <select [(ngModel)]="filterInstructor" (change)="onFilterChange()" class="form-control text-xs py-2 w-auto">
+                      <option value="">All Instructors</option>
+                      @for (name of allInstructorNames(); track name) {
+                        <option [value]="name">{{ name }}</option>
+                      }
+                    </select>
+
+                    <select [(ngModel)]="filterStatus" (change)="onFilterChange()" class="form-control text-xs py-2 w-auto">
+                      <option value="">All Statuses</option>
+                      <option value="valid">Valid</option>
+                      <option value="revoked">Revoked</option>
+                    </select>
+
+                    <button (click)="loadCertificates()" class="btn btn-secondary text-xs py-2 px-3" title="Refresh List">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Table of Certificates -->
+                <div class="glass-card rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr class="bg-slate-100 text-slate-700 uppercase tracking-wider font-bold border-b border-slate-200">
+                          <th class="p-3.5">Cert Number</th>
+                          <th class="p-3.5">Student Details</th>
+                          <th class="p-3.5">Program & Duration</th>
+                          <th class="p-3.5">Taught By</th>
+                          <th class="p-3.5">Issued By</th>
+                          <th class="p-3.5">Completion Date</th>
+                          <th class="p-3.5">Download Status</th>
+                          <th class="p-3.5">Status</th>
+                          <th class="p-3.5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-200 bg-white">
+                        @for (cert of certificates(); track cert.id) {
+                          <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="p-3.5 font-mono font-bold text-blue-900">
+                              <a [routerLink]="['/verify', cert.verification_token]" target="_blank" class="hover:underline flex items-center gap-1">
+                                <span>{{ cert.certificate_number }}</span>
+                                <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                              </a>
+                            </td>
+
+                            <td class="p-3.5">
+                              <div class="font-bold text-slate-900 text-sm">{{ cert.student_name }}</div>
+                              @if (cert.student_email) {
+                                <div class="text-[11px] text-slate-500">{{ cert.student_email }}</div>
+                              }
+                            </td>
+
+                            <td class="p-3.5">
+                              <div class="font-medium text-slate-800 line-clamp-1" [title]="cert.program_name">{{ cert.program_name }}</div>
+                              <span class="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                                {{ cert.certificate_type }}
+                              </span>
+                            </td>
+
+                            <td class="p-3.5">
+                              @if (cert.instructor_name) {
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                  {{ cert.instructor_name }}
+                                </span>
+                              } @else {
+                                <span class="text-slate-400">—</span>
+                              }
+                            </td>
+
+                            <td class="p-3.5 text-slate-600">
+                              <div class="font-semibold">{{ cert.issued_by_name || 'Executive Lead' }}</div>
+                              <div class="text-[10px] text-slate-400 capitalize">{{ cert.issued_by_role }}</div>
+                            </td>
+
+                            <td class="p-3.5 text-slate-600">
+                              {{ cert.completion_date | date:'mediumDate' }}
+                            </td>
+
+                            <td class="p-3.5">
+                              @if (cert.download_count >= cert.max_downloads) {
+                                <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full badge-danger-limit text-[11px]">
+                                  <span>{{ cert.download_count }}/{{ cert.max_downloads }} (Limit Reached)</span>
+                                </div>
+                              } @else {
+                                <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-available text-[11px]">
+                                  <span>{{ cert.download_count }}/{{ cert.max_downloads }} Used</span>
+                                </div>
+                              }
+                            </td>
+
+                            <td class="p-3.5">
+                              <span class="badge" [ngClass]="cert.status === 'valid' ? 'badge-valid' : 'badge-revoked'">
+                                {{ cert.status }}
+                              </span>
+                            </td>
+
+                            <td class="p-3.5 text-right whitespace-nowrap">
+                              <div class="flex items-center justify-end gap-1.5">
+                                <button (click)="resetDownloadCount(cert)"
+                                        title="Reset Downloads to 0"
+                                        class="p-1.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors">
+                                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                </button>
+
+                                <button (click)="downloadPdfAsAdmin(cert)"
+                                        title="Download Certificate PDF (Admin)"
+                                        class="p-1.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-colors">
+                                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                </button>
+
+                                <button (click)="toggleCertStatus(cert)"
+                                        [title]="cert.status === 'valid' ? 'Revoke Certificate' : 'Reactivate Certificate'"
+                                        class="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+                                  @if (cert.status === 'valid') {
+                                    <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+                                  } @else {
+                                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                  }
+                                </button>
+
+                                @if (auth.isSuperAdmin()) {
+                                  <button (click)="deleteCert(cert)"
+                                          title="Delete Permanently (SuperAdmin)"
+                                          class="p-1.5 rounded bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition-colors">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                  </button>
+                                }
+                              </div>
+                            </td>
+                          </tr>
+                        } @empty {
+                          <tr>
+                            <td colspan="9" class="p-8 text-center text-slate-400">
+                              No certificates found matching your query.
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- SECTION 2, 3, 4: OFFER LETTERS / STIPEND OFFER LETTERS / EXPERIENCE LETTERS -->
+            @if (activeSection() === 'offer_training' || activeSection() === 'offer_stipend' || activeSection() === 'experience') {
+              <app-letter-section
+                [letterType]="activeLetterType()"
+                [durations]="durations()"
+                [instructors]="instructors()"
+                [allInstructorNames]="allInstructorNames()"
+                [signatorySummary]="signatorySummary()"
+                (lettersChanged)="loadLetterStats()">
+              </app-letter-section>
+            }
+
+            <!-- SECTION 5: DOWNLOAD RESET REQUESTS -->
+            @if (activeSection() === 'requests') {
+              <div class="space-y-4 animate-fade-in">
+                <div class="glass-card p-5 rounded-xl border border-slate-200">
+                  <h2 class="text-lg font-black text-slate-900 brand-font">Student Certificate Download Reset Requests</h2>
+                  <p class="text-xs text-slate-500 mt-1">
+                    Students whose certificate download count reached the 2-download limit can request a reset. Approving resets their counter to 0.
+                  </p>
+                </div>
+
+                <div class="glass-card rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr class="bg-slate-100 text-slate-700 uppercase tracking-wider font-bold border-b border-slate-200">
+                        <th class="p-3.5">Date</th>
+                        <th class="p-3.5">Certificate #</th>
+                        <th class="p-3.5">Student</th>
+                        <th class="p-3.5">Reason Submitted</th>
+                        <th class="p-3.5">Status</th>
+                        <th class="p-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 bg-white">
+                      @for (req of resetRequests(); track req.id) {
+                        <tr class="hover:bg-slate-50 transition-colors">
+                          <td class="p-3.5 text-slate-500 whitespace-nowrap">{{ req.created_at | date:'short' }}</td>
+                          <td class="p-3.5 font-mono font-bold text-blue-900">{{ req.certificate_number }}</td>
+                          <td class="p-3.5">
+                            <div class="font-bold text-slate-900">{{ req.student_name }}</div>
+                            <div class="text-[11px] text-slate-500">{{ req.student_email || 'No email provided' }}</div>
+                          </td>
+                          <td class="p-3.5 max-w-xs text-slate-700 italic">"{{ req.reason }}"</td>
+                          <td class="p-3.5">
+                            <span class="badge" [ngClass]="req.status === 'approved' ? 'badge-valid' : (req.status === 'rejected' ? 'badge-revoked' : 'badge-admin')">
+                              {{ req.status }}
+                            </span>
+                          </td>
+                          <td class="p-3.5 text-right whitespace-nowrap">
+                            @if (req.status === 'pending') {
+                              <div class="flex items-center justify-end gap-2">
+                                <button (click)="approveReset(req)" class="btn btn-success text-xs py-1 px-3 font-bold">
+                                  Approve & Reset to 0
+                                </button>
+                                <button (click)="rejectReset(req)" class="btn btn-secondary text-xs py-1 px-2.5">
+                                  Reject
+                                </button>
+                              </div>
+                            } @else {
+                              <span class="text-slate-400 text-xs">Resolved by {{ req.resolved_by_name || 'Admin' }}</span>
+                            }
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="6" class="p-8 text-center text-slate-400">
+                            No reset requests submitted yet.
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+
+            <!-- SECTION 6: LEADERSHIP & DYNAMIC DURATIONS -->
+            @if (activeSection() === 'team') {
+              <div class="space-y-6 animate-fade-in">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  @for (member of team(); track member.id) {
+                    <div class="glass-card p-6 rounded-2xl border-2 shadow-md relative overflow-hidden"
+                         [ngClass]="member.role === 'superadmin' ? 'border-indigo-200' : 'border-amber-200'">
+                      <div class="flex items-center gap-4">
+                        <div class="w-16 h-16 rounded-2xl text-white flex items-center justify-center text-2xl font-black shadow-lg"
+                             [ngClass]="member.role === 'superadmin' ? 'bg-gradient-to-br from-indigo-600 to-blue-800' : 'bg-gradient-to-br from-amber-600 to-orange-700'">
+                          {{ member.name.charAt(0).toUpperCase() }}
+                        </div>
+                        <div>
+                          <div class="flex items-center gap-2">
+                            <h3 class="text-xl font-black text-slate-900">{{ member.name }}</h3>
+                            <span class="badge text-[10px]" [ngClass]="member.role === 'superadmin' ? 'badge-superadmin' : 'badge-admin'">
+                              {{ member.role }}
+                            </span>
+                          </div>
+                          <div class="text-sm font-bold text-amber-700">{{ member.designation }}</div>
+                          <div class="text-xs text-slate-500 mt-0.5">Raventiq Technologies</div>
+                        </div>
+                      </div>
+
+                      <div class="mt-4 pt-4 border-t border-slate-200 text-xs text-slate-600 space-y-1">
+                        <div><strong>Email:</strong> {{ member.email }}</div>
+                        <div><strong>Signature Title:</strong> {{ member.signature_title || member.designation }}</div>
+                        <div class="flex items-center gap-2 pt-1">
+                          <strong>Signature Preview:</strong>
+                          @if (member.signature_image) {
+                            <img [src]="'/' + member.signature_image" [alt]="member.name + ' Signature'" class="h-10 object-contain">
+                          } @else {
+                            <span class="signature-font text-2xl text-blue-900">{{ member.name }}</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                <!-- Dynamic Program Durations Manager -->
+                <div class="glass-card p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                  <div>
+                    <h3 class="text-base font-bold text-slate-900">Dynamic Training / Internship Durations</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                      These durations populate the Offer Letter, Stipend Offer Letter, and Experience Letter dropdowns.
+                    </p>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2">
+                    @for (dur of durations(); track dur.id) {
+                      <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-800">
+                        <span>{{ dur.label }}</span>
+                        @if (auth.isSuperAdmin()) {
+                          <button (click)="removeDuration(dur)" class="text-red-500 hover:text-red-700 font-bold" title="Remove">×</button>
+                        }
+                      </span>
+                    }
+                  </div>
+
+                  <form (ngSubmit)="onAddDuration()" class="flex flex-col sm:flex-row gap-2 max-w-md pt-1">
+                    <input type="text" [(ngModel)]="newDurationLabel" name="newDurationLabel" placeholder="e.g. 3 Months or 45 Days" required class="form-control text-xs">
+                    <button type="submit" [disabled]="!newDurationLabel.trim()" class="btn btn-primary text-xs whitespace-nowrap">+ Add Duration</button>
+                  </form>
+                </div>
+
+                <!-- SuperAdmin Admin Creation Form -->
+                @if (auth.isSuperAdmin()) {
+                  <div class="glass-card p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="text-base font-bold text-slate-900">Create Administrative Account (SuperAdmin Only)</h3>
+                    <form (ngSubmit)="onCreateAdmin()" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <input type="text" [(ngModel)]="newAdminName" name="newAdminName" placeholder="Admin Name" required class="form-control text-xs">
+                      <input type="email" [(ngModel)]="newAdminEmail" name="newAdminEmail" placeholder="Corporate Email" required class="form-control text-xs">
+                      <input type="password" [(ngModel)]="newAdminPassword" name="newAdminPassword" placeholder="Initial Password" required class="form-control text-xs">
+                      <button type="submit" class="btn btn-primary text-xs py-2">+ Add Admin</button>
+                    </form>
+                  </div>
                 }
               </div>
-              <div class="text-2xl font-black text-amber-800 mt-1">{{ s.pendingRequests }}</div>
-              <div class="text-[11px] text-slate-400 mt-0.5">Pending your review</div>
-            </div>
+            }
 
           </div>
-        }
-
-        <!-- Navigation Tabs -->
-        <div class="flex items-center gap-2 border-b border-slate-300 pb-2">
-          <button (click)="activeTab.set('certificates')" 
-                  [ngClass]="activeTab() === 'certificates' ? 'bg-[#0f2b48] text-white' : 'bg-white text-slate-700 hover:bg-slate-200'"
-                  class="px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Certificates ({{ certificates().length }})</span>
-          </button>
-
-          <button (click)="activeTab.set('requests')" 
-                  [ngClass]="activeTab() === 'requests' ? 'bg-[#0f2b48] text-white' : 'bg-white text-slate-700 hover:bg-slate-200'"
-                  class="px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 relative">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-            <span>Download Reset Requests</span>
-            @if (pendingRequestsCount() > 0) {
-              <span class="bg-red-500 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full ml-1">
-                {{ pendingRequestsCount() }}
-              </span>
-            }
-          </button>
-
-          <button (click)="activeTab.set('team')" 
-                  [ngClass]="activeTab() === 'team' ? 'bg-[#0f2b48] text-white' : 'bg-white text-slate-700 hover:bg-slate-200'"
-                  class="px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-            <span>Co-Founders & Leadership</span>
-          </button>
         </div>
-
-        <!-- TAB 1: CERTIFICATES LIST -->
-        @if (activeTab() === 'certificates') {
-          <div class="space-y-4">
-            
-            <!-- Filters Bar -->
-            <div class="glass-card p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-3 items-center justify-between">
-              
-              <div class="w-full md:w-80 relative">
-                <input type="text" 
-                       [(ngModel)]="searchTerm" 
-                       (ngModelChange)="onFilterChange()"
-                       placeholder="Search student, cert no, program..." 
-                       class="form-control text-xs pl-9 py-2">
-                <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-400">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                </span>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                
-                <select [(ngModel)]="filterType" (change)="onFilterChange()" class="form-control text-xs py-2 w-auto">
-                  <option value="">All Durations</option>
-                  @for (duration of internshipDurations; track duration.value) {
-                    <option [value]="duration.value">{{ duration.value }}</option>
-                  }
-                </select>
-
-                <select [(ngModel)]="filterInstructor" (change)="onFilterChange()" class="form-control text-xs py-2 w-auto">
-                  <option value="">All Instructors</option>
-                  @for (name of allInstructorNames(); track name) {
-                    <option [value]="name">{{ name }}</option>
-                  }
-                </select>
-
-                <select [(ngModel)]="filterStatus" (change)="onFilterChange()" class="form-control text-xs py-2 w-auto">
-                  <option value="">All Statuses</option>
-                  <option value="valid">Valid</option>
-                  <option value="revoked">Revoked</option>
-                </select>
-
-                <button (click)="loadCertificates()" class="btn btn-secondary text-xs py-2 px-3" title="Refresh List">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                </button>
-
-              </div>
-
-            </div>
-
-            <!-- Table of Certificates -->
-            <div class="glass-card rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-              <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr class="bg-slate-100 text-slate-700 uppercase tracking-wider font-bold border-b border-slate-200">
-                      <th class="p-3.5">Cert Number</th>
-                      <th class="p-3.5">Student Details</th>
-                      <th class="p-3.5">Program & Duration</th>
-                      <th class="p-3.5">Taught By</th>
-                      <th class="p-3.5">Issued By</th>
-                      <th class="p-3.5">Completion Date</th>
-                      <th class="p-3.5">Download Status</th>
-                      <th class="p-3.5">Status</th>
-                      <th class="p-3.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-200 bg-white">
-                    @for (cert of certificates(); track cert.id) {
-                      <tr class="hover:bg-slate-50 transition-colors">
-                        
-                        <!-- Cert Number -->
-                        <td class="p-3.5 font-mono font-bold text-blue-900">
-                          <a [routerLink]="['/verify', cert.verification_token]" target="_blank" class="hover:underline flex items-center gap-1">
-                            <span>{{ cert.certificate_number }}</span>
-                            <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                          </a>
-                        </td>
-
-                        <!-- Student Details -->
-                        <td class="p-3.5">
-                          <div class="font-bold text-slate-900 text-sm">{{ cert.student_name }}</div>
-                          @if (cert.student_email) {
-                            <div class="text-[11px] text-slate-500">{{ cert.student_email }}</div>
-                          }
-                        </td>
-
-                        <!-- Program & Duration -->
-                        <td class="p-3.5">
-                          <div class="font-medium text-slate-800 line-clamp-1" [title]="cert.program_name">
-                            {{ cert.program_name }}
-                          </div>
-                          <span class="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-700 border border-slate-200">
-                            {{ cert.certificate_type }}
-                          </span>
-                        </td>
-
-                        <!-- Taught By (Instructor) -->
-                        <td class="p-3.5">
-                          @if (cert.instructor_name) {
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                              {{ cert.instructor_name }}
-                            </span>
-                          } @else {
-                            <span class="text-slate-400">—</span>
-                          }
-                        </td>
-
-                        <!-- Issued By -->
-                        <td class="p-3.5 text-slate-600">
-                          <div class="font-semibold">{{ cert.issued_by_name || 'Executive Lead' }}</div>
-                          <div class="text-[10px] text-slate-400 capitalize">{{ cert.issued_by_role }}</div>
-                        </td>
-
-                        <!-- Completion Date -->
-                        <td class="p-3.5 text-slate-600">
-                          {{ cert.completion_date | date:'mediumDate' }}
-                        </td>
-
-                        <!-- Download Status (The 2-download limit) -->
-                        <td class="p-3.5">
-                          @if (cert.download_count >= cert.max_downloads) {
-                            <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full badge-danger-limit text-[11px]">
-                              <svg class="w-3.5 h-3.5 text-red-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M13.477 14.89A6 6 0 015.11 6.524l8.367 8.366zM14.89 13.477L6.524 5.11a6 6 0 018.366 8.367zM18 10a8 8 0 11-16 0 8 8 0 0116 0z" clip-rule="evenodd"/></svg>
-                              <span>{{ cert.download_count }}/{{ cert.max_downloads }} (Limit Reached)</span>
-                            </div>
-                          } @else {
-                            <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-available text-[11px]">
-                              <span>{{ cert.download_count }}/{{ cert.max_downloads }} Used</span>
-                            </div>
-                          }
-                        </td>
-
-                        <!-- Status -->
-                        <td class="p-3.5">
-                          <span class="badge" [ngClass]="cert.status === 'valid' ? 'badge-valid' : 'badge-revoked'">
-                            {{ cert.status }}
-                          </span>
-                        </td>
-
-                        <!-- Actions -->
-                        <td class="p-3.5 text-right whitespace-nowrap">
-                          <div class="flex items-center justify-end gap-1.5">
-                            
-                            <!-- Instant Reset Download Count Button -->
-                            <button (click)="resetDownloadCount(cert)" 
-                                    title="Reset Downloads to 0 (Give student 2 downloads again)"
-                                    class="p-1.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors">
-                              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                            </button>
-
-                            <!-- Direct Admin PDF Download -->
-                            <button (click)="downloadPdfAsAdmin(cert)" 
-                                    title="Download Certificate PDF (Admin)"
-                                    class="p-1.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-colors">
-                              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                            </button>
-
-                            <!-- Status Toggle -->
-                            <button (click)="toggleCertStatus(cert)" 
-                                    [title]="cert.status === 'valid' ? 'Revoke Certificate' : 'Reactivate Certificate'"
-                                    class="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
-                              @if (cert.status === 'valid') {
-                                <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
-                              } @else {
-                                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                              }
-                            </button>
-
-                            <!-- Delete (SuperAdmin Only) -->
-                            @if (auth.isSuperAdmin()) {
-                              <button (click)="deleteCert(cert)" 
-                                      title="Delete Permanently (SuperAdmin)"
-                                      class="p-1.5 rounded bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition-colors">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                              </button>
-                            }
-
-                          </div>
-                        </td>
-
-                      </tr>
-                    } @empty {
-                      <tr>
-                        <td colspan="9" class="p-8 text-center text-slate-400">
-                          No certificates found matching your query.
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-          </div>
-        }
-
-        <!-- TAB 2: DOWNLOAD RESET REQUESTS -->
-        @if (activeTab() === 'requests') {
-          <div class="space-y-4">
-            <div class="glass-card p-4 rounded-xl border border-slate-200">
-              <h3 class="text-sm font-bold text-slate-800">Student Download Access Requests</h3>
-              <p class="text-xs text-slate-500 mt-0.5">
-                Students whose download count reached the 2-download limit can request a reset. Approving resets their counter to 0 so they can download their certificate again.
-              </p>
-            </div>
-
-            <div class="glass-card rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="bg-slate-100 text-slate-700 uppercase tracking-wider font-bold border-b border-slate-200">
-                    <th class="p-3.5">Date</th>
-                    <th class="p-3.5">Certificate #</th>
-                    <th class="p-3.5">Student</th>
-                    <th class="p-3.5">Reason Submitted</th>
-                    <th class="p-3.5">Status</th>
-                    <th class="p-3.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-200 bg-white">
-                  @for (req of resetRequests(); track req.id) {
-                    <tr class="hover:bg-slate-50 transition-colors">
-                      <td class="p-3.5 text-slate-500 whitespace-nowrap">{{ req.created_at | date:'short' }}</td>
-                      <td class="p-3.5 font-mono font-bold text-blue-900">{{ req.certificate_number }}</td>
-                      <td class="p-3.5">
-                        <div class="font-bold text-slate-900">{{ req.student_name }}</div>
-                        <div class="text-[11px] text-slate-500">{{ req.student_email || 'No email provided' }}</div>
-                      </td>
-                      <td class="p-3.5 max-w-xs text-slate-700 italic">
-                        "{{ req.reason }}"
-                      </td>
-                      <td class="p-3.5">
-                        <span class="badge" 
-                              [ngClass]="req.status === 'approved' ? 'badge-valid' : (req.status === 'rejected' ? 'badge-revoked' : 'badge-admin')">
-                          {{ req.status }}
-                        </span>
-                      </td>
-                      <td class="p-3.5 text-right whitespace-nowrap">
-                        @if (req.status === 'pending') {
-                          <div class="flex items-center justify-end gap-2">
-                            <button (click)="approveReset(req)" class="btn btn-success text-xs py-1 px-3 font-bold">
-                              Approve & Reset to 0
-                            </button>
-                            <button (click)="rejectReset(req)" class="btn btn-secondary text-xs py-1 px-2.5">
-                              Reject
-                            </button>
-                          </div>
-                        } @else {
-                          <span class="text-slate-400 text-xs">Resolved by {{ req.resolved_by_name || 'Admin' }}</span>
-                        }
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="6" class="p-8 text-center text-slate-400">
-                        No reset requests submitted yet.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        }
-
-        <!-- TAB 3: CO-FOUNDERS & LEADERSHIP (Loaded Dynamically from DB) -->
-        @if (activeTab() === 'team') {
-          <div class="space-y-6">
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              @for (member of team(); track member.id) {
-                <div class="glass-card p-6 rounded-2xl border-2 shadow-md relative overflow-hidden"
-                     [ngClass]="member.role === 'superadmin' ? 'border-indigo-200' : 'border-amber-200'">
-                  <div class="flex items-center gap-4">
-                    <div class="w-16 h-16 rounded-2xl text-white flex items-center justify-center text-2xl font-black shadow-lg"
-                         [ngClass]="member.role === 'superadmin' ? 'bg-gradient-to-br from-indigo-600 to-blue-800' : 'bg-gradient-to-br from-amber-600 to-orange-700'">
-                      {{ member.name.charAt(0).toUpperCase() }}
-                    </div>
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <h3 class="text-xl font-black text-slate-900">{{ member.name }}</h3>
-                        <span class="badge text-[10px]" [ngClass]="member.role === 'superadmin' ? 'badge-superadmin' : 'badge-admin'">
-                          {{ member.role }}
-                        </span>
-                      </div>
-                      <div class="text-sm font-bold text-amber-700">{{ member.designation }}</div>
-                      <div class="text-xs text-slate-500 mt-0.5">Raventiq Technologies</div>
-                    </div>
-                  </div>
-
-                  <div class="mt-4 pt-4 border-t border-slate-200 text-xs text-slate-600 space-y-1">
-                    <div><strong>Email:</strong> {{ member.email }}</div>
-                    <div><strong>Signature Title:</strong> {{ member.signature_title || member.designation }}</div>
-                    <div class="flex items-center gap-2 pt-1">
-                      <strong>Signature Preview:</strong>
-                      @if (member.signature_image) {
-                        <img [src]="'/' + member.signature_image" [alt]="member.name + ' Signature'" class="h-10 object-contain">
-                      } @else {
-                        <span class="signature-font text-2xl text-blue-900">{{ member.name }}</span>
-                      }
-                    </div>
-                  </div>
-                </div>
-              } @empty {
-                <div class="col-span-2 p-8 text-center text-slate-400 glass-card rounded-xl">
-                  Loading leadership profiles...
-                </div>
-              }
-            </div>
-
-            <!-- SuperAdmin Admin Creation Form -->
-            @if (auth.isSuperAdmin()) {
-              <div class="glass-card p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
-                  <span>Create Additional Administrative Account (SuperAdmin Only)</span>
-                </h3>
-                <form (ngSubmit)="onCreateAdmin()" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                  <input type="text" [(ngModel)]="newAdminName" name="newAdminName" placeholder="Admin Name" required class="form-control text-xs">
-                  <input type="email" [(ngModel)]="newAdminEmail" name="newAdminEmail" placeholder="Corporate Email" required class="form-control text-xs">
-                  <input type="password" [(ngModel)]="newAdminPassword" name="newAdminPassword" placeholder="Initial Password" required class="form-control text-xs">
-                  <button type="submit" class="btn btn-primary text-xs py-2">+ Add Admin</button>
-                </form>
-              </div>
-            }
-
-          </div>
-        }
-
       </div>
 
       <!-- Generate Certificate Modal -->
       @if (showGenerateModal()) {
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
           <div class="max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-6 sm:p-8 border border-slate-200 max-h-[90vh] overflow-y-auto">
-            
             <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
               <div class="flex items-center gap-3">
                 <img src="/raven_logo.jpeg" alt="Raventiq Logo" class="w-10 h-10 rounded-full object-cover border border-amber-500/50 bg-[#0a1b2d]">
@@ -471,7 +544,6 @@ import { Certificate, DashboardStats, Instructor, ResetRequest, User } from '../
             }
 
             <form (ngSubmit)="submitGenerateCertificate()" class="space-y-4">
-              
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="form-label text-xs">Student Full Name *</label>
@@ -489,7 +561,6 @@ import { Certificate, DashboardStats, Instructor, ResetRequest, User } from '../
                 <input type="text" [(ngModel)]="genProgramName" name="genProgramName" required placeholder="Enter internship domain or program title" class="form-control text-xs">
               </div>
 
-              <!-- Certificate Type / Duration -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="form-label text-xs">Internship Duration / Certificate Type *</label>
@@ -537,7 +608,6 @@ import { Certificate, DashboardStats, Instructor, ResetRequest, User } from '../
                 <textarea [(ngModel)]="genNotes" name="genNotes" rows="2" placeholder="Enter college name or remarks (optional)" class="form-control text-xs"></textarea>
               </div>
 
-              <!-- Signatories info summary -->
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between">
                 <span>Signatures embedded automatically:</span>
                 <span class="font-bold text-slate-800">{{ signatorySummary() }}</span>
@@ -551,19 +621,17 @@ import { Certificate, DashboardStats, Instructor, ResetRequest, User } from '../
                   {{ submittingGen() ? 'Generating & Signing...' : 'Generate & Issue Certificate' }}
                 </button>
               </div>
-
             </form>
-
           </div>
         </div>
       }
-
     </div>
   `
 })
 export class DashboardComponent implements OnInit {
   auth = inject(AuthService);
   private certService = inject(CertificateService);
+  private letterService = inject(LetterService);
 
   readonly internshipDurations = [
     { value: '1 Week Internship', label: '1 Week Internship (Online)' },
@@ -573,19 +641,21 @@ export class DashboardComponent implements OnInit {
   ];
 
   stats = signal<DashboardStats | null>(null);
+  letterStats = signal<LetterStats | null>(null);
   certificates = signal<Certificate[]>([]);
   resetRequests = signal<ResetRequest[]>([]);
   team = signal<User[]>([]);
   instructors = signal<Instructor[]>([]);
   allInstructorNames = signal<string[]>([]);
+  durations = signal<ProgramDuration[]>([]);
 
-  activeTab = signal<'certificates' | 'requests' | 'team'>('certificates');
+  activeSection = signal<SidebarSection>('certificates');
   searchTerm = '';
   filterType = '';
   filterInstructor = '';
   filterStatus = '';
 
-  // Generate Modal State (no hardcoded defaults)
+  // Generate Certificate Modal State
   showGenerateModal = signal(false);
   genStudentName = '';
   genStudentEmail = '';
@@ -599,7 +669,8 @@ export class DashboardComponent implements OnInit {
   submittingGen = signal(false);
   generateError = signal('');
 
-  // New Admin creation
+  // Settings forms
+  newDurationLabel = '';
   newAdminName = '';
   newAdminEmail = '';
   newAdminPassword = '';
@@ -607,6 +678,12 @@ export class DashboardComponent implements OnInit {
   pendingRequestsCount = computed(() =>
     this.resetRequests().filter(r => r.status === 'pending').length
   );
+
+  activeLetterType = computed(() => {
+    const sec = this.activeSection();
+    if (sec === 'offer_stipend' || sec === 'experience') return sec;
+    return 'offer_training';
+  });
 
   signatorySummary = computed(() => {
     const signatories = this.team().slice(0, 2);
@@ -625,16 +702,32 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadStats();
+    this.loadLetterStats();
     this.loadCertificates();
     this.loadResetRequests();
     this.loadTeam();
     this.loadInstructors();
+    this.loadDurations();
   }
 
   loadStats(): void {
     this.certService.getStats().subscribe({
       next: (res) => this.stats.set(res),
       error: (err) => console.error('Failed to load stats', err)
+    });
+  }
+
+  loadLetterStats(): void {
+    this.letterService.getStats().subscribe({
+      next: (res) => this.letterStats.set(res),
+      error: (err) => console.error('Failed to load letter stats', err)
+    });
+  }
+
+  loadDurations(): void {
+    this.letterService.getDurations().subscribe({
+      next: (res) => this.durations.set(res.durations),
+      error: (err) => console.error('Failed to load durations', err)
     });
   }
 
@@ -727,7 +820,6 @@ export class DashboardComponent implements OnInit {
         this.loadCertificates();
         this.loadInstructors();
 
-        // Auto-download the generated certificate PDF immediately
         if (res.certificate) {
           this.downloadPdfAsAdmin(res.certificate);
         }
@@ -813,6 +905,26 @@ export class DashboardComponent implements OnInit {
       },
       error: () => alert('Failed to reject request')
     });
+  }
+
+  onAddDuration(): void {
+    if (!this.newDurationLabel.trim()) return;
+    this.letterService.addDuration(this.newDurationLabel.trim()).subscribe({
+      next: () => {
+        this.newDurationLabel = '';
+        this.loadDurations();
+      },
+      error: (err) => alert(err.error?.error || 'Failed to add duration')
+    });
+  }
+
+  removeDuration(dur: ProgramDuration): void {
+    if (confirm(`Remove duration "${dur.label}" from dropdowns?`)) {
+      this.letterService.deleteDuration(dur.id).subscribe({
+        next: () => this.loadDurations(),
+        error: () => alert('Failed to remove duration')
+      });
+    }
   }
 
   onCreateAdmin(): void {
