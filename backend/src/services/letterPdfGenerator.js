@@ -6,30 +6,206 @@ const QRCode = require('qrcode');
 const PUBLIC_DIR = path.resolve(__dirname, '../../../frontend/public');
 const LOGO_PATH = path.join(PUBLIC_DIR, 'raven_logo.jpeg');
 
-function formatDate(dateVal) {
+function formatShortDate(dateVal) {
   if (!dateVal) return '';
-  return new Date(dateVal).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
+  const d = new Date(dateVal);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+}
+
+function formatLongDate(dateVal) {
+  if (!dateVal) return '';
+  const d = new Date(dateVal);
+  const day = d.getDate();
+  const suffix =
+    day % 10 === 1 && day !== 11 ? 'st' :
+    day % 10 === 2 && day !== 12 ? 'nd' :
+    day % 10 === 3 && day !== 13 ? 'rd' : 'th';
+  const monthYear = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  return `${day}${suffix} ${monthYear}`;
 }
 
 /**
- * Generate a professional A4 Portrait letterhead PDF for:
- * - 'offer_training' (Welcome internship offer letter, no stipend mentioned)
- * - 'offer_stipend'  (Separate stipend internship offer letter)
- * - 'experience'     (Formal internship experience letter)
- *
- * @param {Object} letter Letter record from DB
- * @param {string} verifyUrl QR verification URL
- * @param {Array} signatories Executive signatories from DB
- * @returns {Promise<Buffer>}
+ * Draw modern corporate letterhead header & footer waves on the current page.
  */
-async function generateLetterPdf(letter, verifyUrl, signatories = []) {
+function drawLetterheadChrome(doc, width, height, marginX, company) {
+  // 1. Clean pure white background
+  doc.rect(0, 0, width, height).fill('#ffffff');
+
+  // 2. Top-right flowing geometric wave accents (Raventiq Navy + Cyan + Slate)
+  doc.save();
+  doc.moveTo(width * 0.56, 0)
+    .bezierCurveTo(width * 0.72, 24, width * 0.86, 12, width, 42)
+    .lineTo(width, 0)
+    .closePath()
+    .fill('#e2e8f0');
+
+  doc.moveTo(width * 0.66, 0)
+    .bezierCurveTo(width * 0.78, 18, width * 0.90, 20, width, 34)
+    .lineTo(width, 0)
+    .closePath()
+    .fill('#0284c7');
+
+  doc.moveTo(width * 0.76, 0)
+    .bezierCurveTo(width * 0.86, 10, width * 0.94, 14, width, 22)
+    .lineTo(width, 0)
+    .closePath()
+    .fill('#0f2b48');
+  doc.restore();
+
+  // 3. Top-left Brand Logo + Wordmark
+  const logoCx = marginX + 20;
+  const logoCy = 46;
+  const logoRadius = 20;
+
+  if (fs.existsSync(LOGO_PATH)) {
+    doc.save();
+    doc.circle(logoCx, logoCy, logoRadius).clip();
+    doc.image(LOGO_PATH, logoCx - logoRadius, logoCy - logoRadius, {
+      width: logoRadius * 2,
+      height: logoRadius * 2
+    });
+    doc.restore();
+    doc.circle(logoCx, logoCy, logoRadius).lineWidth(1.25).stroke('#0284c7');
+  } else {
+    doc.circle(logoCx, logoCy, 18).fill('#0f2b48');
+    doc.font('Helvetica-Bold').fillColor('#38bdf8').fontSize(14).text('R', logoCx - 5, logoCy - 6);
+  }
+
+  doc.font('Helvetica-Bold')
+    .fontSize(17)
+    .fillColor('#0f2b48')
+    .text('raventiq', marginX + 48, 33, { continued: true })
+    .fillColor('#64748b')
+    .font('Helvetica')
+    .text(' technologies');
+
+  doc.font('Helvetica')
+    .fontSize(7.5)
+    .fillColor('#64748b')
+    .text('ENGINEERING, RESEARCH & DIGITAL INNOVATION', marginX + 49, 53, { characterSpacing: 0.8 });
+
+  // 4. Bottom-left / bottom-wide layered geometric wave footer
+  doc.save();
+  // Soft light-cyan wave sweeping across bottom
+  doc.moveTo(0, height - 38)
+    .bezierCurveTo(width * 0.25, height - 12, width * 0.65, height - 16, width, height - 46)
+    .lineTo(width, height)
+    .lineTo(0, height)
+    .closePath()
+    .fill('#38bdf8');
+
+  // Deep teal/cyan mid polygon
+  doc.moveTo(0, height - 32)
+    .lineTo(width * 0.54, height - 4)
+    .lineTo(width, height - 34)
+    .lineTo(width, height)
+    .lineTo(0, height)
+    .closePath()
+    .fill('#0284c7');
+
+  // Deep navy corner triangle
+  doc.moveTo(0, height - 24)
+    .lineTo(width * 0.42, height)
+    .lineTo(0, height)
+    .closePath()
+    .fill('#0f2b48');
+
+  doc.moveTo(width * 0.55, height)
+    .lineTo(width, height - 26)
+    .lineTo(width, height)
+    .closePath()
+    .fill('#0f2b48');
+  doc.restore();
+
+  // 5. Company Contact Info above bottom wave (right-aligned two-column block)
+  const contactY = height - 66;
+  const col1X = width * 0.34;
+  const col2X = width * 0.62;
+
+  doc.font('Helvetica').fontSize(8).fillColor('#334155');
+  if (company.phone) {
+    doc.text(company.phone, col1X, contactY, { width: 145 });
+  }
+  if (company.website) {
+    doc.text(company.website, col1X, contactY + 12, { width: 145 });
+  }
+
+  doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a')
+    .text(company.name, col2X, contactY, { width: 185 });
+  if (company.address) {
+    doc.font('Helvetica').fontSize(7.8).fillColor('#475569')
+      .text(company.address, col2X, contactY + 11, { width: 185 });
+  }
+}
+
+/**
+ * Draw executive signatures + compact centered QR verification block.
+ */
+function drawSignaturesAndQr(doc, width, marginX, sigY, verifyUrl, qrBuffer, signatories) {
+  const drawSigBlock = (sig, xPos, blockW) => {
+    if (!sig) return;
+
+    const safeFile = sig.signature_image ? path.basename(sig.signature_image) : null;
+    const sigImgPath = safeFile ? path.join(PUBLIC_DIR, safeFile) : null;
+
+    if (sigImgPath && fs.existsSync(sigImgPath)) {
+      doc.image(sigImgPath, xPos, sigY, {
+        fit: [125, 36],
+        align: 'left',
+        valign: 'bottom'
+      });
+    } else {
+      doc.font('Times-Italic')
+        .fontSize(19)
+        .fillColor('#1e40af')
+        .text(sig.name, xPos, sigY + 10, { width: blockW });
+    }
+
+    doc.lineWidth(0.75)
+      .strokeColor('#64748b')
+      .moveTo(xPos, sigY + 40)
+      .lineTo(xPos + 135, sigY + 40)
+      .stroke();
+
+    doc.font('Helvetica-Bold')
+      .fontSize(9.5)
+      .fillColor('#0f172a')
+      .text(sig.name, xPos, sigY + 45, { width: blockW });
+
+    doc.font('Helvetica')
+      .fontSize(8)
+      .fillColor('#475569')
+      .text(sig.role || sig.designation || '', xPos, sigY + 58, { width: blockW });
+  };
+
+  if (signatories[0]) {
+    drawSigBlock(signatories[0], marginX, 175);
+  }
+  if (signatories[1]) {
+    drawSigBlock(signatories[1], marginX + 195, 175);
+  }
+
+  // Compact QR verification stamp on the right side aligned with signatures
+  const qrSize = 54;
+  const qrX = width - marginX - qrSize;
+  const qrY = sigY + 2;
+  doc.image(qrBuffer, qrX, qrY, { width: qrSize, height: qrSize });
+
+  doc.font('Helvetica-Bold')
+    .fontSize(6.5)
+    .fillColor('#0f2b48')
+    .text('SCAN TO VERIFY', qrX - 15, qrY + qrSize + 4, { width: qrSize + 30, align: 'center' });
+}
+
+/**
+ * Generate a sleek corporate 2-page Offer Letter (with Annexure-A) or 1-page Experience Letter PDF.
+ */
+async function generateLetterPdf(letter, verifyUrl, signatories = [], contactPhone = '') {
   return new Promise(async (resolve, reject) => {
     try {
-      // A4 Portrait: 595.28 x 841.89 points
       const doc = new PDFDocument({
         size: 'A4',
         layout: 'portrait',
@@ -48,382 +224,260 @@ async function generateLetterPdf(letter, verifyUrl, signatories = []) {
 
       const width = 595.28;
       const height = 841.89;
-      const marginX = 50;
+      const marginX = 56;
       const contentWidth = width - marginX * 2;
+
+      const company = {
+        name: process.env.COMPANY_NAME || 'Raventiq Technologies',
+        phone: contactPhone || process.env.COMPANY_PHONE || '',
+        website: process.env.COMPANY_WEBSITE || 'www.raventiq.com',
+        address: process.env.COMPANY_ADDRESS || 'Chennai, Tamil Nadu, India'
+      };
 
       const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
         errorCorrectionLevel: 'H',
         margin: 1,
-        width: 128,
+        width: 120,
         color: { dark: '#0f172a', light: '#ffffff' }
       });
       const qrBuffer = Buffer.from(qrDataUrl.split(',')[1], 'base64');
 
-      // 1. Clean white letterhead canvas with subtle outer frame
-      doc.rect(0, 0, width, height).fill('#ffffff');
-      doc.rect(0, 0, width, 10).fill('#0f2b48');
-      doc.rect(0, 10, width, 3).fill('#b45309');
+      // ================= PAGE 1 =================
+      drawLetterheadChrome(doc, width, height, marginX, company);
 
-      // Subtle border frame
-      doc.rect(18, 22, width - 36, height - 40)
-        .lineWidth(0.75)
-        .stroke('#e2e8f0');
+      // Top classification label (like "Personal & Confidential")
+      const classification = letter.letter_type === 'experience'
+        ? 'TO WHOMSOEVER IT MAY CONCERN'
+        : 'Personal & Confidential';
 
-      // 2. Company Header with Circular Logo
-      const logoCx = marginX + 26;
-      const logoCy = 66;
-      const logoRadius = 24;
+      doc.font('Helvetica-BoldOblique')
+        .fontSize(10.5)
+        .fillColor('#0f172a')
+        .text(classification, 0, 92, { width, align: 'center' });
 
-      if (fs.existsSync(LOGO_PATH)) {
-        doc.save();
-        doc.circle(logoCx, logoCy, logoRadius).clip();
-        doc.image(LOGO_PATH, logoCx - logoRadius, logoCy - logoRadius, {
-          width: logoRadius * 2,
-          height: logoRadius * 2
+      // Ref & Date row
+      doc.font('Helvetica')
+        .fontSize(9.5)
+        .fillColor('#475569')
+        .text(`Ref: ${letter.letter_number}`, marginX, 120, { width: contentWidth / 2 });
+
+      doc.font('Helvetica-Bold')
+        .fontSize(9.5)
+        .fillColor('#0f172a')
+        .text(`Date: ${formatShortDate(letter.issue_date)}`, marginX + contentWidth / 2, 120, {
+          width: contentWidth / 2,
+          align: 'right'
         });
-        doc.restore();
-        doc.circle(logoCx, logoCy, logoRadius).lineWidth(1.5).stroke('#0f2b48');
-        doc.circle(logoCx, logoCy, logoRadius + 2).lineWidth(0.75).stroke('#b45309');
-      } else {
-        doc.circle(logoCx, logoCy, 22).fill('#0f2b48');
-        doc.font('Helvetica-Bold').fillColor('#fbbf24').fontSize(16).text('R', logoCx - 6, logoCy - 7);
-      }
 
-      const brandTextX = marginX + 64;
-      doc.font('Helvetica-Bold')
-        .fontSize(19)
-        .fillColor('#0f2b48')
-        .text('RAVENTIQ TECHNOLOGIES', brandTextX, 46, { width: contentWidth - 64, characterSpacing: 1.5 });
-
-      doc.font('Helvetica')
-        .fontSize(8.5)
-        .fillColor('#64748b')
-        .text('EXCELLENCE IN ENGINEERING, RESEARCH & DIGITAL INNOVATION', brandTextX, 70, { width: contentWidth - 64, characterSpacing: 1 });
-
-      doc.font('Helvetica')
-        .fontSize(8)
-        .fillColor('#94a3b8')
-        .text('Online Internship & Executive Credential Authority', brandTextX, 83, { width: contentWidth - 64 });
-
-      // Header divider
-      doc.lineWidth(1.5)
-        .strokeColor('#0f2b48')
-        .moveTo(marginX, 108)
-        .lineTo(width - marginX, 108)
-        .stroke();
-
-      doc.lineWidth(0.75)
-        .strokeColor('#b45309')
-        .moveTo(marginX, 111)
-        .lineTo(width - marginX, 111)
-        .stroke();
-
-      // 3. Reference Number & Issue Date Row
-      const issueFormatted = formatDate(letter.issue_date);
-      doc.font('Helvetica-Bold')
-        .fontSize(9.5)
-        .fillColor('#1e293b')
-        .text(`Ref: ${letter.letter_number}`, marginX, 126, { width: contentWidth / 2 });
-
-      doc.font('Helvetica-Bold')
-        .fontSize(9.5)
-        .fillColor('#1e293b')
-        .text(`Date: ${issueFormatted}`, marginX + contentWidth / 2, 126, { width: contentWidth / 2, align: 'right' });
-
-      // 4. Document Title
-      let titleText = 'INTERNSHIP OFFER LETTER';
-      let subtitleText = '';
-      if (letter.letter_type === 'offer_stipend') {
-        titleText = 'INTERNSHIP OFFER LETTER';
-        subtitleText = 'STIPEND-SUPPORTED ENGAGEMENT';
-      } else if (letter.letter_type === 'experience') {
-        titleText = 'EXPERIENCE LETTER';
-        subtitleText = 'TO WHOMSOEVER IT MAY CONCERN';
-      }
-
-      doc.font('Helvetica-Bold')
-        .fontSize(16)
-        .fillColor('#1e3a8a')
-        .text(titleText, 0, 160, { width, align: 'center', characterSpacing: 1 });
-
-      let cursorY = 182;
-      if (subtitleText) {
-        doc.font('Helvetica-Bold')
-          .fontSize(9)
-          .fillColor('#b45309')
-          .text(subtitleText, 0, cursorY, { width, align: 'center', characterSpacing: 1 });
-        cursorY += 18;
-      }
-
-      doc.lineWidth(1)
-        .strokeColor('#cbd5e1')
-        .moveTo(width / 2 - 90, cursorY)
-        .lineTo(width / 2 + 90, cursorY)
-        .stroke();
-
-      cursorY += 22;
-
-      // 5. Recipient Address Block (for offer letters) or Direct Body (for experience letter)
-      if (letter.letter_type !== 'experience') {
-        doc.font('Helvetica-Bold')
-          .fontSize(10.5)
-          .fillColor('#334155')
-          .text('To,', marginX, cursorY);
-        cursorY += 16;
-
-        doc.font('Helvetica-Bold')
-          .fontSize(12)
-          .fillColor('#0f172a')
-          .text(letter.student_name, marginX, cursorY);
-        cursorY += 16;
-
-        if (letter.college_name) {
-          doc.font('Helvetica')
-            .fontSize(10)
-            .fillColor('#475569')
-            .text(letter.college_name, marginX, cursorY);
-          cursorY += 14;
-        }
-        if (letter.student_email) {
-          doc.font('Helvetica')
-            .fontSize(10)
-            .fillColor('#475569')
-            .text(letter.student_email, marginX, cursorY);
-          cursorY += 14;
-        }
-
-        cursorY += 14;
-      }
-
-      const startFormatted = formatDate(letter.start_date);
-      const endFormatted = letter.end_date ? formatDate(letter.end_date) : '';
+      const startLong = formatLongDate(letter.start_date);
+      const endLong = letter.end_date ? formatLongDate(letter.end_date) : '';
       const instructorClause = letter.instructor_name
-        ? ` under the direct mentorship of ${letter.instructor_name}`
+        ? ` under the mentorship of ${letter.instructor_name}`
         : '';
 
-      // 6. Letter Body Content by Type
+      let cursorY = 148;
+
       if (letter.letter_type === 'offer_training') {
-        // TRAINING OFFER LETTER (STRICTLY NO STIPEND MENTIONED)
+        // OFFER LETTER (TRAINING — STRICTLY NO STIPEND MENTIONED)
         doc.font('Helvetica-Bold')
           .fontSize(10.5)
-          .fillColor('#0f2b48')
-          .text(`Subject: Welcome to Raventiq Technologies – Online Internship Offer (${letter.duration_label})`, marginX, cursorY, { width: contentWidth });
+          .fillColor('#0f172a')
+          .text(`Dear ${letter.student_name},`, marginX, cursorY);
         cursorY += 24;
 
-        doc.font('Helvetica')
-          .fontSize(10.8)
-          .fillColor('#1e293b')
-          .text(`Dear ${letter.student_name},`, marginX, cursorY);
-        cursorY += 22;
-
-        const p1 = `We are delighted to welcome you to Raventiq Technologies! Following our review of your interest and enrollment, we are pleased to offer you an online internship training position in "${letter.program_name}" for a training duration of ${letter.duration_label}, commencing on ${startFormatted}${endFormatted ? ` and concluding on ${endFormatted}` : ''}.`;
-        doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(p1, marginX, cursorY, {
+        const p1 = `We would like to congratulate and welcome you on being selected for an online internship with Raventiq Technologies. Your internship training is scheduled to start effective from ${startLong} for a duration of ${letter.duration_label}${endLong ? ` (concluding on ${endLong})` : ''}. At Raventiq Technologies, you will focus on learning and building practical solutions in ${letter.program_name}${instructorClause}.`;
+        doc.font('Helvetica').fontSize(10.3).fillColor('#1e293b').text(p1, marginX, cursorY, {
           width: contentWidth,
           align: 'justify',
           lineGap: 4
         });
-        cursorY = doc.y + 14;
+        cursorY = doc.y + 16;
 
-        const p2 = `During this ${letter.duration_label} online training program${instructorClause}, you will receive structured technical sessions, guided hands-on assignments, and real-world project exposure designed to strengthen your engineering capabilities.`;
-        doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(p2, marginX, cursorY, {
+        const p2 = `Training Structure & Schedule: This ${letter.duration_label} online internship is structured as a guided practical learning phase featuring live technical sessions, hands-on assignments, and project reviews. Trainees are expected to maintain regular attendance, complete assigned modules on schedule, and uphold professional conduct throughout the program.`;
+        doc.font('Helvetica').fontSize(10.3).fillColor('#1e293b').text(p2, marginX, cursorY, {
           width: contentWidth,
           align: 'justify',
           lineGap: 4
         });
-        cursorY = doc.y + 14;
+        cursorY = doc.y + 16;
 
-        // Summary Highlight Box (No Stipend field!)
-        doc.roundedRect(marginX, cursorY, contentWidth, 68, 6).fillAndStroke('#f8fafc', '#cbd5e1');
-        doc.rect(marginX, cursorY, 4, 68).fill('#0f2b48');
-
-        doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0f2b48')
-          .text('INTERNSHIP PROGRAM DETAILS', marginX + 16, cursorY + 10);
-        doc.font('Helvetica').fontSize(9.5).fillColor('#334155')
-          .text(`Program / Domain:  ${letter.program_name}`, marginX + 16, cursorY + 28)
-          .text(`Training Duration:  ${letter.duration_label}   |   Mode: Online   |   Start Date: ${startFormatted}`, marginX + 16, cursorY + 44);
-        cursorY += 86;
-
-        const p3 = `We look forward to your active participation, curiosity, and commitment throughout the program. Upon successful completion of your training and project deliverables, Raventiq Technologies will issue your official Internship Completion Certificate.`;
-        doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(p3, marginX, cursorY, {
+        const p3 = `Upon successful completion of the internship program and final project assessment, Raventiq Technologies will award you an official digitally verifiable Internship Completion Certificate and Experience Letter.`;
+        doc.font('Helvetica').fontSize(10.3).fillColor('#1e293b').text(p3, marginX, cursorY, {
           width: contentWidth,
           align: 'justify',
           lineGap: 4
         });
-        cursorY = doc.y + 18;
+        cursorY = doc.y + 16;
 
-        doc.font('Helvetica').fontSize(10.5).fillColor('#1e293b')
-          .text('Welcome aboard, and wishing you a rewarding learning journey with us!', marginX, cursorY, { width: contentWidth });
+        const p4 = `The documents listed in Annexure-A are required to be submitted along with your acceptance of this offer letter prior to onboarding.`;
+        doc.font('Helvetica').fontSize(10.3).fillColor('#1e293b').text(p4, marginX, cursorY, {
+          width: contentWidth,
+          align: 'justify',
+          lineGap: 4
+        });
+        cursorY = doc.y + 24;
       } else if (letter.letter_type === 'offer_stipend') {
-        // STIPEND OFFER LETTER (SEPARATE WITH STIPEND DETAILS)
-        doc.font('Helvetica-Bold')
-          .fontSize(10.5)
-          .fillColor('#0f2b48')
-          .text(`Subject: Internship Offer & Stipend Confirmation – ${letter.program_name}`, marginX, cursorY, { width: contentWidth });
-        cursorY += 24;
-
-        doc.font('Helvetica')
-          .fontSize(10.8)
-          .fillColor('#1e293b')
-          .text(`Dear ${letter.student_name},`, marginX, cursorY);
-        cursorY += 22;
-
-        const p1 = `We are pleased to extend an offer of internship to you at Raventiq Technologies in the role/domain of "${letter.program_name}". Your engagement is scheduled for a duration of ${letter.duration_label}, commencing on ${startFormatted}${endFormatted ? ` through ${endFormatted}` : ''}${instructorClause}.`;
-        doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(p1, marginX, cursorY, {
-          width: contentWidth,
-          align: 'justify',
-          lineGap: 4
-        });
-        cursorY = doc.y + 14;
-
-        // Stipend & Engagement Box
-        doc.roundedRect(marginX, cursorY, contentWidth, 86, 6).fillAndStroke('#fffbeb', '#fcd34d');
-        doc.rect(marginX, cursorY, 4, 86).fill('#b45309');
-
-        doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#92400e')
-          .text('ENGAGEMENT & STIPEND SUMMARY', marginX + 16, cursorY + 10);
-        const safeStipendAmount = (letter.stipend_amount || 'As Agreed').replace(/₹\s*/g, 'INR ');
-        doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f172a')
-          .text(`Stipend:  ${safeStipendAmount} (${letter.stipend_cycle || 'Monthly'})`, marginX + 16, cursorY + 28);
-        doc.font('Helvetica').fontSize(9.5).fillColor('#334155')
-          .text(`Duration:  ${letter.duration_label}   |   Mode: Online   |   Start Date: ${startFormatted}`, marginX + 16, cursorY + 46)
-          .text(`Program / Role:  ${letter.program_name}`, marginX + 16, cursorY + 62);
-        cursorY += 104;
-
-        const p2 = `During this tenure, you are expected to uphold high standards of technical delivery, punctuality, and confidentiality regarding company projects and intellectual property. Stipend disbursement will follow the schedule stated above, subject to active participation and milestone completion.`;
-        doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(p2, marginX, cursorY, {
-          width: contentWidth,
-          align: 'justify',
-          lineGap: 4
-        });
-        cursorY = doc.y + 18;
-
-        doc.font('Helvetica').fontSize(10.5).fillColor('#1e293b')
-          .text('We are excited to have you join Raventiq Technologies and look forward to your contributions.', marginX, cursorY, { width: contentWidth });
-      } else {
-        // EXPERIENCE LETTER
-        doc.font('Helvetica-Bold')
-          .fontSize(10.5)
-          .fillColor('#0f2b48')
-          .text(`Subject: Internship Experience Letter – ${letter.student_name}`, marginX, cursorY, { width: contentWidth });
-        cursorY += 26;
-
-        const collegeClause = letter.college_name ? ` (${letter.college_name})` : '';
-        const p1 = `This is to certify that ${letter.student_name}${collegeClause} has successfully completed an online internship with Raventiq Technologies in "${letter.program_name}" for a duration of ${letter.duration_label}, from ${startFormatted} to ${endFormatted || issueFormatted}${instructorClause}.`;
-        doc.font('Helvetica').fontSize(10.8).fillColor('#1e293b').text(p1, marginX, cursorY, {
-          width: contentWidth,
-          align: 'justify',
-          lineGap: 5
-        });
-        cursorY = doc.y + 16;
-
-        const defaultPerformance = `Throughout the tenure, ${letter.student_name} demonstrated strong technical aptitude, sincere dedication, timely task completion, and commendable professional conduct while contributing to practical assignments and collaborative engineering tasks.`;
-        const p2 = letter.performance_summary && letter.performance_summary.trim()
-          ? letter.performance_summary.trim()
-          : defaultPerformance;
-
-        doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(p2, marginX, cursorY, {
-          width: contentWidth,
-          align: 'justify',
-          lineGap: 5
-        });
-        cursorY = doc.y + 16;
-
-        // Tenure Details Summary Box
-        doc.roundedRect(marginX, cursorY, contentWidth, 68, 6).fillAndStroke('#f8fafc', '#cbd5e1');
-        doc.rect(marginX, cursorY, 4, 68).fill('#0f2b48');
-
-        doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0f2b48')
-          .text('VERIFIED TENURE SUMMARY', marginX + 16, cursorY + 10);
-        doc.font('Helvetica').fontSize(9.5).fillColor('#334155')
-          .text(`Role / Domain:  ${letter.program_name}   |   Duration: ${letter.duration_label}`, marginX + 16, cursorY + 28)
-          .text(`Tenure Period:  ${startFormatted}  to  ${endFormatted || issueFormatted}`, marginX + 16, cursorY + 44);
-        cursorY += 86;
-
-        const p3 = `We appreciate the contributions made during this association and wish ${letter.student_name} every success in all future academic and professional endeavors.`;
-        doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(p3, marginX, cursorY, {
-          width: contentWidth,
-          align: 'justify',
-          lineGap: 4
-        });
-      }
-
-      // 7. Bottom Executive Signatures & QR Code Verification
-      const sigY = 660;
-      const drawSignatory = (sig, xPos) => {
-        if (!sig) return;
-
-        const safeFile = sig.signature_image ? path.basename(sig.signature_image) : null;
-        const sigImgPath = safeFile ? path.join(PUBLIC_DIR, safeFile) : null;
-
-        if (sigImgPath && fs.existsSync(sigImgPath)) {
-          doc.image(sigImgPath, xPos + 10, sigY - 8, {
-            fit: [140, 42],
-            align: 'center',
-            valign: 'bottom'
-          });
-        } else {
-          doc.font('Times-Italic')
-            .fontSize(20)
-            .fillColor('#1e40af')
-            .text(sig.name, xPos, sigY + 4, { width: 160, align: 'center' });
-        }
-
-        doc.lineWidth(1)
-          .strokeColor('#0f2b48')
-          .moveTo(xPos, sigY + 38)
-          .lineTo(xPos + 160, sigY + 38)
-          .stroke();
+        // STIPEND OFFER LETTER (SEPARATE WITH STIPEND)
+        const safeStipend = (letter.stipend_amount || 'As Agreed').replace(/₹\s*/g, 'Rs. ');
+        const cycleLabel = (letter.stipend_cycle || 'Monthly').toLowerCase();
 
         doc.font('Helvetica-Bold')
           .fontSize(10.5)
           .fillColor('#0f172a')
-          .text(sig.name, xPos, sigY + 44, { width: 160, align: 'center' });
+          .text(`Dear ${letter.student_name},`, marginX, cursorY);
+        cursorY += 24;
+
+        const p1 = `We would like to congratulate you on being selected for an internship with Raventiq Technologies. Your internship is scheduled to start effective from ${startLong} for a period of ${letter.duration_label}${endLong ? ` (concluding on ${endLong})` : ''}. At Raventiq Technologies, you will spend your internship period working on ${letter.program_name}${instructorClause}. During the internship, your stipend will be ${safeStipend} (${cycleLabel}).`;
+        doc.font('Helvetica').fontSize(10.3).fillColor('#1e293b').text(p1, marginX, cursorY, {
+          width: contentWidth,
+          align: 'justify',
+          lineGap: 4
+        });
+        cursorY = doc.y + 16;
+
+        const p2 = `Engagement Terms: The trainee must actively participate in all scheduled sessions, project sprints, and assessments throughout the ${letter.duration_label} engagement. Stipend disbursement is subject to satisfactory attendance, adherence to company confidentiality standards, and timely completion of assigned project deliverables.`;
+        doc.font('Helvetica').fontSize(10.3).fillColor('#1e293b').text(p2, marginX, cursorY, {
+          width: contentWidth,
+          align: 'justify',
+          lineGap: 4
+        });
+        cursorY = doc.y + 16;
+
+        const p3 = `Upon successful completion of the internship assessment, Raventiq Technologies will issue your official digitally verifiable Internship Completion Certificate and Experience Letter.`;
+        doc.font('Helvetica').fontSize(10.3).fillColor('#1e293b').text(p3, marginX, cursorY, {
+          width: contentWidth,
+          align: 'justify',
+          lineGap: 4
+        });
+        cursorY = doc.y + 16;
+
+        const p4 = `The documents listed in Annexure-A are required to be submitted along with your acceptance of this offer letter within 2 business days of receiving this letter.`;
+        doc.font('Helvetica').fontSize(10.3).fillColor('#1e293b').text(p4, marginX, cursorY, {
+          width: contentWidth,
+          align: 'justify',
+          lineGap: 4
+        });
+        cursorY = doc.y + 24;
+      } else {
+        // EXPERIENCE LETTER (1 PAGE)
+        doc.font('Helvetica-Bold')
+          .fontSize(13)
+          .fillColor('#0f2b48')
+          .text('EXPERIENCE LETTER', 0, cursorY, { width, align: 'center', characterSpacing: 1 });
+        cursorY += 32;
+
+        const collegeClause = letter.college_name ? ` (${letter.college_name})` : '';
+        const p1 = `This is to certify that ${letter.student_name}${collegeClause} has successfully completed an online internship with Raventiq Technologies in the domain of ${letter.program_name} for a duration of ${letter.duration_label}, effective from ${startLong} to ${endLong || formatLongDate(letter.issue_date)}${instructorClause}.`;
+        doc.font('Helvetica').fontSize(10.5).fillColor('#1e293b').text(p1, marginX, cursorY, {
+          width: contentWidth,
+          align: 'justify',
+          lineGap: 5
+        });
+        cursorY = doc.y + 18;
+
+        const defaultPerf = `During this tenure at Raventiq Technologies, ${letter.student_name} exhibited strong technical proficiency, sincere dedication, and commendable professional conduct while delivering assigned project milestones on schedule.`;
+        const p2 = letter.performance_summary && letter.performance_summary.trim()
+          ? letter.performance_summary.trim()
+          : defaultPerf;
+
+        doc.font('Helvetica').fontSize(10.5).fillColor('#1e293b').text(p2, marginX, cursorY, {
+          width: contentWidth,
+          align: 'justify',
+          lineGap: 5
+        });
+        cursorY = doc.y + 18;
+
+        const p3 = `We appreciate the contributions made during this internship and wish ${letter.student_name} continued success in all future academic and professional endeavors.`;
+        doc.font('Helvetica').fontSize(10.5).fillColor('#1e293b').text(p3, marginX, cursorY, {
+          width: contentWidth,
+          align: 'justify',
+          lineGap: 5
+        });
+        cursorY = doc.y + 36;
+      }
+
+      // Sign-off Block ("For Raventiq Technologies")
+      const sigBlockTop = Math.max(cursorY, letter.letter_type === 'experience' ? 540 : 495);
+      doc.font('Helvetica-Bold')
+        .fontSize(10)
+        .fillColor('#0f172a')
+        .text(`For ${company.name}`, marginX, sigBlockTop);
+
+      drawSignaturesAndQr(doc, width, marginX, sigBlockTop + 18, verifyUrl, qrBuffer, signatories);
+
+      // Candidate Acceptance Block (on Offer Letters only)
+      if (letter.letter_type !== 'experience') {
+        const acceptY = sigBlockTop + 104;
+        doc.font('Helvetica-Bold')
+          .fontSize(9.5)
+          .fillColor('#0f172a')
+          .text('I agree to the terms of internship set forth above.', marginX, acceptY);
 
         doc.font('Helvetica-Bold')
-          .fontSize(7.8)
-          .fillColor('#b45309')
-          .text(sig.role || sig.designation || '', xPos - 15, sigY + 58, { width: 190, align: 'center' });
+          .fontSize(9.5)
+          .fillColor('#1e293b')
+          .text('Signature: ________________________', marginX, acceptY + 20)
+          .text('Name: ____________________________', marginX, acceptY + 36)
+          .text('Date Accepted: ____________________', marginX, acceptY + 52);
 
-        doc.font('Helvetica')
-          .fontSize(7.5)
-          .fillColor('#64748b')
-          .text(sig.organization || 'Raventiq Technologies', xPos, sigY + 78, { width: 160, align: 'center' });
-      };
+        // ================= PAGE 2 (ANNEXURE - A) =================
+        doc.addPage({ size: 'A4', layout: 'portrait', margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+        drawLetterheadChrome(doc, width, height, marginX, company);
 
-      if (signatories[0]) {
-        drawSignatory(signatories[0], marginX);
+        doc.font('Helvetica-Bold')
+          .fontSize(11.5)
+          .fillColor('#0f172a')
+          .text('Annexure - A', 0, 128, { width, align: 'center' });
+
+        const docsList = letter.letter_type === 'offer_stipend'
+          ? [
+              'Copy of College ID Card / Bonafide Certificate from your current institution.',
+              'Copy of latest Semester Marksheet / Academic Transcript.',
+              'Updated Resume / Curriculum Vitae (CV).',
+              'Copy of PAN Card (Both sides) for stipend processing.',
+              'Copy of Aadhaar Card / Passport / Driving License for identity verification.',
+              'Recent Passport-size Photograph (digital copy).'
+            ]
+          : [
+              'Copy of College ID Card / Bonafide Certificate from your current institution.',
+              'Copy of latest Semester Marksheet / Academic Transcript, if applicable.',
+              'Updated Resume / Curriculum Vitae (CV).',
+              'Copy of Government Photo ID (Aadhaar Card / Passport / Driving License) for identity verification.',
+              'Recent Passport-size Photograph (digital copy).'
+            ];
+
+        const tableX = marginX;
+        let tableY = 164;
+        const snoColW = 64;
+        const descColW = contentWidth - snoColW;
+        const headerH = 34;
+
+        // Table Header
+        doc.rect(tableX, tableY, snoColW, headerH).lineWidth(0.8).stroke('#334155');
+        doc.rect(tableX + snoColW, tableY, descColW, headerH).lineWidth(0.8).stroke('#334155');
+
+        doc.font('Helvetica-Bold').fontSize(9.8).fillColor('#0f172a')
+          .text('S no', tableX, tableY + 11, { width: snoColW, align: 'center' })
+          .text('Documents to be provided', tableX + snoColW, tableY + 11, { width: descColW, align: 'center' });
+
+        tableY += headerH;
+
+        // Table Rows
+        docsList.forEach((docText, idx) => {
+          doc.font('Helvetica').fontSize(9.8);
+          const textH = doc.heightOfString(docText, { width: descColW - 24, lineGap: 3 });
+          const rowH = Math.max(46, textH + 22);
+
+          doc.rect(tableX, tableY, snoColW, rowH).lineWidth(0.8).stroke('#334155');
+          doc.rect(tableX + snoColW, tableY, descColW, rowH).lineWidth(0.8).stroke('#334155');
+
+          doc.font('Helvetica').fontSize(9.8).fillColor('#1e293b')
+            .text(String(idx + 1), tableX, tableY + (rowH - 10) / 2, { width: snoColW, align: 'center' })
+            .text(docText, tableX + snoColW + 12, tableY + 11, { width: descColW - 24, lineGap: 3 });
+
+          tableY += rowH;
+        });
       }
-      if (signatories[1]) {
-        drawSignatory(signatories[1], width - marginX - 160);
-      }
-
-      // Centered QR Code between signatures
-      const qrSize = 64;
-      const qrX = width / 2 - qrSize / 2;
-      const qrY = sigY - 4;
-      doc.image(qrBuffer, qrX, qrY, { width: qrSize, height: qrSize });
-
-      doc.font('Helvetica-Bold')
-        .fontSize(7)
-        .fillColor('#0f2b48')
-        .text('SCAN TO VERIFY', qrX - 25, qrY + qrSize + 5, { width: qrSize + 50, align: 'center' });
-
-      // 8. Footer Notice
-      doc.lineWidth(0.5)
-        .strokeColor('#e2e8f0')
-        .moveTo(marginX, height - 44)
-        .lineTo(width - marginX, height - 44)
-        .stroke();
-
-      doc.font('Helvetica')
-        .fontSize(7.5)
-        .fillColor('#94a3b8')
-        .text(
-          'Raventiq Technologies  •  Official Digitally Signed Document  •  Verify Authenticity via QR Code or Reference Number',
-          0,
-          height - 34,
-          { width, align: 'center' }
-        );
 
       doc.end();
     } catch (err) {

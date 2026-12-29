@@ -188,10 +188,10 @@ import { Instructor, Letter, LetterType, ProgramDuration } from '../../models/ce
         </div>
       </div>
 
-      <!-- Generate Letter Modal -->
+      <!-- Generate Letter Modal (Full-Viewport Centered) -->
       @if (showModal()) {
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-          <div class="max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-6 sm:p-8 border border-slate-200 max-h-[90vh] overflow-y-auto">
+        <div class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto">
+          <div class="my-auto max-w-2xl w-full bg-white rounded-2xl shadow-2xl p-6 sm:p-8 border border-slate-200 max-h-[90vh] overflow-y-auto">
 
             <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
               <div class="flex items-center gap-3">

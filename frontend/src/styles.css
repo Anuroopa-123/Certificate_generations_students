@@ -215,14 +215,14 @@ h1, h2, h3, h4, .brand-font {
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
-/* Animations */
+/* Animations (opacity only so position: fixed modals always anchor to the viewport) */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.3s ease-out forwards;
+  animation: fadeIn 0.25s ease-out;
 }
 
 /* Certificate Preview Sheet */
