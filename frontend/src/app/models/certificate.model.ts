@@ -16,6 +16,47 @@ export interface Instructor {
   designation?: string;
 }
 
+export interface ProgramDuration {
+  id: string | number;
+  label: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export type LetterType = 'offer_training' | 'offer_stipend' | 'experience';
+
+export interface Letter {
+  id: string | number;
+  letter_number: string;
+  verification_token: string;
+  letter_type: LetterType;
+  student_name: string;
+  student_email?: string;
+  college_name?: string;
+  program_name: string;
+  duration_label: string;
+  start_date: string;
+  end_date?: string;
+  issue_date: string;
+  stipend_amount?: string;
+  stipend_cycle?: string;
+  instructor_name?: string;
+  performance_summary?: string;
+  status: 'valid' | 'revoked';
+  issued_by: string | number;
+  issued_by_name?: string;
+  issued_by_role?: string;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface LetterStats {
+  total: number;
+  offer_training: number;
+  offer_stipend: number;
+  experience: number;
+}
+
 export interface Certificate {
   id: string | number;
   certificate_number: string;
@@ -41,7 +82,9 @@ export interface Certificate {
 
 export interface VerificationResult {
   verified: boolean;
-  certificate: Certificate;
+  document_kind?: 'certificate' | 'letter';
+  certificate?: Certificate;
+  letter?: Letter;
   signatories: Array<{
     name: string;
     email?: string;
@@ -58,7 +101,7 @@ export interface VerificationResult {
     system_role?: string;
     email: string;
   }>;
-  download_status: {
+  download_status?: {
     current_count: number;
     max_allowed: number;
     remaining_downloads: number;

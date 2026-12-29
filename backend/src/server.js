@@ -5,6 +5,7 @@ require('dotenv').config();
 
 const authRoutes = require('./routes/auth');
 const certificateRoutes = require('./routes/certificates');
+const letterRoutes = require('./routes/letters');
 const publicRoutes = require('./routes/public');
 const db = require('./db');
 const { getExecutiveSignatories } = require('./services/signatoryService');
@@ -43,6 +44,7 @@ app.get('/api/health', async (req, res) => {
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/certificates', certificateRoutes);
+app.use('/api/letters', letterRoutes);
 app.use('/api/public', publicRoutes);
 
 // 404 Handler
